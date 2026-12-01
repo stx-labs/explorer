@@ -1,5 +1,6 @@
 'use client';
 
+import { PRINCIPAL_MEMPOOL_TX_SUMMARIES_INFINITE_KEY } from '@/common/queries/useMempoolTxSummaries';
 import { Box, Button, Flex, Icon, Stack } from '@chakra-ui/react';
 import { Toolbox, X } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -37,6 +38,10 @@ export function LeftSection() {
         network: getConnectNetworkString(network),
       });
       void queryClient.invalidateQueries({ queryKey: ['addressMempoolTxsInfinite'] });
+      void queryClient.invalidateQueries({
+        queryKey: [PRINCIPAL_MEMPOOL_TX_SUMMARIES_INFINITE_KEY],
+        refetchType: 'all',
+      });
     } catch (e: any) {
       setDeployError(e?.message || 'Deployment failed');
     }
@@ -108,8 +113,8 @@ export function LeftSection() {
         </Stack>
         <Stack gap={2}>
           <Text fontSize="xs" as="p">
-            The sandbox only supports Clarity 4 deployments. To deploy using a different version,
-            please use{' '}
+            The sandbox only supports deploying in the latest Clarity version. To deploy using a
+            different version, please use{' '}
             <TextLink
               display="inline"
               href="https://docs.stacks.co/clarinet/contract-deployment"
