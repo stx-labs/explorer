@@ -4,7 +4,12 @@ import { LUNAR_CRUSH_API_KEY } from '@/common/constants/env';
 import { PoxInfo } from '@/common/queries/usePoxInforRaw';
 import { LunarCrushCoinRedesign } from '@/common/types/lunarCrush';
 import { FtHolderListResponse, FtSupplyResponse } from '@/common/types/tokens-v3';
-import { TxDetails, TxDetailsIncludeField, TxEventListResponse } from '@/common/types/tx-v3';
+import {
+  PrincipalTransactionSummaryListResponse,
+  TxDetails,
+  TxDetailsIncludeField,
+  TxEventListResponse,
+} from '@/common/types/tx-v3';
 import { logError } from '@/common/utils/error-utils';
 import { FT_BALANCES_PAGE_SIZE, fetchAllFtBalances } from '@/common/utils/ft-balances';
 import { validateAssettId } from '@/common/utils/utils';
@@ -12,7 +17,6 @@ import { validateAssettId } from '@/common/utils/utils';
 import { OperationResponse } from '@stacks/blockchain-api-client';
 import {
   AddressBalanceResponse,
-  AddressTransactionsListResponse,
   BnsNamesOwnByAddressResponse,
   BurnchainRewardsTotal,
   MempoolTransaction,
@@ -23,8 +27,6 @@ import type { operations } from '@stacks/token-metadata-api-client/lib/generated
 
 type StxBalanceResponse = OperationResponse['/extended/v2/addresses/{principal}/balances/stx'];
 type FtBalancesResponse = OperationResponse['/extended/v2/addresses/{principal}/balances/ft'];
-type AddressTransactionsResponse =
-  OperationResponse['/extended/v2/addresses/{address}/transactions'];
 
 type FtMetadataResponse =
   operations['getFtMetadata']['responses']['200']['content']['application/json'];
@@ -158,9 +160,9 @@ export async function fetchPoxInfoRaw(apiUrl: string): Promise<PoxInfo> {
 export async function fetchRecentTransactions(
   apiUrl: string,
   principal: string
-): Promise<AddressTransactionsListResponse> {
-  const data = await stacksAPIFetchJson<AddressTransactionsResponse>(
-    `${apiUrl}/extended/v2/addresses/${encodeURIComponent(principal)}/transactions?limit=${ADDRESS_RECENT_TRANSACTIONS_LIMIT}`,
+): Promise<PrincipalTransactionSummaryListResponse> {
+  return stacksAPIFetchJson<PrincipalTransactionSummaryListResponse>(
+    `${apiUrl}/extended/v3/principals/${encodeURIComponent(principal)}/transactions?limit=${ADDRESS_RECENT_TRANSACTIONS_LIMIT}`,
     {
       cache: 'default',
       next: {
@@ -170,11 +172,6 @@ export async function fetchRecentTransactions(
     },
     'Failed to fetch recent transactions'
   );
-
-  return {
-    ...data,
-    results: (data.results ?? []).map(item => item.tx),
-  } as AddressTransactionsListResponse;
 }
 
 export async function fetchTokenMetadata(
@@ -260,24 +257,32 @@ export async function fetchTx(
 ): Promise<TxDetails> {
   const { include, ...requestOptions } = options;
   const query = include?.length ? `?include=${include.join(',')}` : '';
-  const response = await stacksAPIFetch(`${apiUrl}/extended/v3/transactions/${txId}${query}`, {
-    ...requestOptions,
+  const url = `${apiUrl}/extended/v3/transactions/${txId}${query}`;
+  const readTx = async (init: RequestInit): Promise<TxDetails> => {
+    const response = await stacksAPIFetch(url, { ...requestOptions, ...init });
+    if (!response.ok) {
+      throw new ApiError({
+        message: `Failed to fetch transaction: ${response.status} ${response.statusText}`,
+        status: response.status,
+        endpoint: '/extended/v3/transactions/{tx_id}',
+        method: 'GET',
+      });
+    }
+    return response.json();
+  };
+
+  const tx = await readTx({
     cache: 'default',
     next: {
       revalidate: CONFIRMED_TX_REVALIDATION_TIMEOUT_IN_SECONDS,
       tags: [getTxTag(txId)],
     },
   });
-  if (!response.ok) {
-    throw new ApiError({
-      message: `Failed to fetch transaction: ${response.status} ${response.statusText}`,
-      status: response.status,
-      endpoint: '/extended/v3/transactions/{tx_id}',
-      method: 'GET',
-    });
-  }
-  const tx: TxDetails = await response.json();
-  return tx;
+  // Next serves a stale cache entry before revalidating it, so a cached copy can still be pending
+  // after the transaction was mined. Mined transactions are final (barring reorgs) and safe to
+  // serve from the cache; a pending one is re-read so the page doesn't lag behind the API.
+  if ('block' in tx) return tx;
+  return readTx({ cache: 'no-store' });
 }
 
 export async function fetchTxEvents(
