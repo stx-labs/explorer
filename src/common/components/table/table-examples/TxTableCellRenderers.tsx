@@ -20,6 +20,7 @@ import {
 } from '@stacks/stacks-blockchain-api-types';
 
 import { EllipsisText } from '../CommonTableCellRenderers';
+import type { TxDirection } from './txSummaryColumns';
 
 export const TxTypeCellRenderer = ({ txType }: { txType: string }) => {
   return <TransactionTypeBadge txType={txType} />;
@@ -187,8 +188,8 @@ export const TransactionTitleCellRenderer = (tx: Transaction | MempoolTransactio
   return content;
 };
 
-export const TxSummaryTitleCellRenderer = (tx: TransactionSummary) => {
-  const title = getV3TxTitle(tx);
+export const TxSummaryTitleCellRenderer = (tx: TransactionSummary, direction?: TxDirection) => {
+  const title = getV3TxTitle(tx, direction);
   const content = (
     <TxLink txId={tx.tx_id} variant="tableLink">
       <EllipsisText textStyle="text-medium-sm">{title}</EllipsisText>
@@ -208,8 +209,11 @@ export const TxSummaryTitleCellRenderer = (tx: TransactionSummary) => {
   return content;
 };
 
-export const MempoolTxSummaryTitleCellRenderer = (tx: MempoolTransactionSummary) => {
-  const title = getV3MempoolTxTitle(tx);
+export const MempoolTxSummaryTitleCellRenderer = (
+  tx: MempoolTransactionSummary,
+  direction?: TxDirection
+) => {
+  const title = getV3MempoolTxTitle(tx, direction);
   const content = (
     <TxLink txId={tx.tx_id} variant="tableLink">
       <EllipsisText textStyle="text-medium-sm">{title}</EllipsisText>
