@@ -120,7 +120,31 @@ describe('searchEntities', () => {
       params: { path: { tx_id: TX_ID } },
     });
     expect(results).toEqual([
-      { found: true, result: { entity_type: SearchResultType.MempoolTxId, entity_id: TX_ID } },
+      {
+        found: true,
+        result: {
+          entity_type: SearchResultType.MempoolTxId,
+          entity_id: TX_ID,
+          status: 'pending',
+        },
+      },
+    ]);
+  });
+
+  test('preserves dropped status for non-mined transactions returned by the fallback', async () => {
+    const client = mockClient({ tx: ok({ tx_id: TX_ID, status: 'dropped_replace_by_fee' }) });
+
+    const results = await searchEntities(client, NetworkModes.Mainnet, HASH);
+
+    expect(results).toEqual([
+      {
+        found: true,
+        result: {
+          entity_type: SearchResultType.MempoolTxId,
+          entity_id: TX_ID,
+          status: 'dropped_replace_by_fee',
+        },
+      },
     ]);
   });
 
@@ -286,6 +310,43 @@ describe('normalizeRecentResult', () => {
         entity_type: SearchResultType.BlockHash,
         entity_id: '0xblock',
         block_data: { height: 12 },
+      },
+    });
+  });
+
+  test('preserves valid mempool statuses and drops unknown status values', () => {
+    expect(
+      normalizeRecentResult({
+        found: true,
+        result: {
+          entity_type: SearchResultType.MempoolTxId,
+          entity_id: TX_ID,
+          status: 'dropped_replace_by_fee',
+        },
+      })
+    ).toEqual({
+      found: true,
+      result: {
+        entity_type: SearchResultType.MempoolTxId,
+        entity_id: TX_ID,
+        status: 'dropped_replace_by_fee',
+      },
+    });
+
+    expect(
+      normalizeRecentResult({
+        found: true,
+        result: {
+          entity_type: SearchResultType.MempoolTxId,
+          entity_id: TX_ID,
+          status: 'invalid_status',
+        },
+      })
+    ).toEqual({
+      found: true,
+      result: {
+        entity_type: SearchResultType.MempoolTxId,
+        entity_id: TX_ID,
       },
     });
   });

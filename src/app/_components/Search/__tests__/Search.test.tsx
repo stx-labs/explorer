@@ -202,3 +202,48 @@ test('resubmitting a failed query refetches instead of staying stuck on the erro
   pressEnter();
   expect(mockRefetch).toHaveBeenCalledTimes(1);
 });
+
+test('renders ranked results inside a scrollable container on mobile fullscreen', () => {
+  renderWithProviders(<Search fullScreen />);
+  type('arkadiko');
+  pressEnter();
+
+  const scrollContainer = screen.getByTestId('search-results-scroll-container');
+  expect(scrollContainer).toHaveStyle({ overflowY: 'auto' });
+});
+
+test('shows Dropped badge for dropped mempool transactions and Pending for pending ones', () => {
+  const droppedTxId = `0x${'11'.repeat(32)}`;
+  const pendingTxId = `0x${'22'.repeat(32)}`;
+  resultsByTerm[droppedTxId] = [
+    {
+      found: true,
+      result: {
+        entity_type: SearchResultType.MempoolTxId,
+        entity_id: droppedTxId,
+        status: 'dropped_replace_by_fee',
+      },
+    },
+  ];
+  resultsByTerm[pendingTxId] = [
+    {
+      found: true,
+      result: {
+        entity_type: SearchResultType.MempoolTxId,
+        entity_id: pendingTxId,
+        status: 'pending',
+      },
+    },
+  ];
+
+  renderWithProviders(<Search />);
+  type(droppedTxId);
+  pressEnter();
+  expect(screen.getByText('Dropped')).toBeInTheDocument();
+  expect(screen.queryByText('Pending')).not.toBeInTheDocument();
+
+  type(pendingTxId);
+  pressEnter();
+  expect(screen.getByText('Pending')).toBeInTheDocument();
+  expect(screen.queryByText('Dropped')).not.toBeInTheDocument();
+});

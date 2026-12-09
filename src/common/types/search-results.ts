@@ -2,6 +2,8 @@
 
 import { OperationResponse } from '@stacks/blockchain-api-client';
 
+import { MempoolTransactionSummary } from './tx-v3';
+
 /** A single result of `GET /extended/v3/search`, tagged with the kind of entity it refers to. */
 export type ApiSearchResult = OperationResponse['search']['results'][number];
 
@@ -67,9 +69,13 @@ export interface TxSearchResult {
   tx?: TransactionSearchSummary;
 }
 
+export type MempoolTxStatus = MempoolTransactionSummary['status'];
+
 export interface MempoolTxSearchResult {
   entity_type: SearchResultType.MempoolTxId;
   entity_id: string;
+  /** Absent for legacy recent results saved before mempool statuses were preserved. */
+  status?: MempoolTxStatus;
 }
 
 export interface BlockSearchResult {

@@ -8,7 +8,7 @@ import { PrincipalTransactionSummaryListResponse } from '@/common/types/tx-v3';
 import { ReactNode, createContext, useContext, useMemo } from 'react';
 
 import { MergedTokenData } from '../../types';
-import { resolveFungibleTokenName } from '../../utils';
+import { isMetadataForSelectedAsset, resolveFungibleTokenName } from '../../utils';
 
 interface TokenIdPageDataContextType {
   stxPrice: number;
@@ -32,6 +32,7 @@ interface TokenIdPageDataProviderProps
   extends Omit<TokenIdPageDataContextType, 'isLoadingTokenData'> {
   children: ReactNode;
   requestedAssetName?: string;
+  skipClientMetadataFetch?: boolean;
 }
 
 export function TokenIdPageDataProvider({
@@ -45,6 +46,7 @@ export function TokenIdPageDataProvider({
   txId,
   assetId: ssrAssetId,
   requestedAssetName,
+  skipClientMetadataFetch = false,
   holders: ssrHolders,
   supply: ssrSupply,
   numFunctions: ssrNumFunctions,
@@ -53,14 +55,25 @@ export function TokenIdPageDataProvider({
     enabled: !ssrAssetId,
   });
 
+  const primaryFtName = useMemo(
+    () => resolveFungibleTokenName(contractInfo?.abi?.fungible_tokens),
+    [contractInfo]
+  );
+
+  const selectedFtName = useMemo(
+    () => resolveFungibleTokenName(contractInfo?.abi?.fungible_tokens, requestedAssetName),
+    [contractInfo, requestedAssetName]
+  );
+
   const clientAssetId = useMemo(() => {
     if (ssrAssetId) return ssrAssetId;
-    if (!contractInfo?.abi) return undefined;
-    const ftName = resolveFungibleTokenName(contractInfo.abi.fungible_tokens, requestedAssetName);
-    return ftName ? `${tokenId}::${ftName}` : undefined;
-  }, [ssrAssetId, contractInfo, tokenId, requestedAssetName]);
+    return selectedFtName ? `${tokenId}::${selectedFtName}` : undefined;
+  }, [ssrAssetId, selectedFtName, tokenId]);
 
-  const needsMetadataFetch = !ssrTokenData || typeof ssrTokenData.decimals !== 'number';
+  const isPrimaryAsset = !selectedFtName || selectedFtName === primaryFtName;
+
+  const needsMetadataFetch =
+    !skipClientMetadataFetch && (!ssrTokenData || typeof ssrTokenData.decimals !== 'number');
 
   const needsSupplyFetch = !ssrSupply;
 
@@ -83,20 +96,48 @@ export function TokenIdPageDataProvider({
     return contractInfo?.abi?.functions?.length;
   }, [ssrNumFunctions, contractInfo]);
 
+  const validatedFtMetadata = useMemo(() => {
+    if (!ftMetadata || skipClientMetadataFetch) return undefined;
+    if (requestedAssetName && !ssrAssetId && isLoadingContract) return undefined;
+    const expectedAssetId =
+      clientAssetId ?? (requestedAssetName ? `${tokenId}::${requestedAssetName}` : undefined);
+    const matchesSelectedAsset = isMetadataForSelectedAsset({
+      metadataAssetIdentifier: ftMetadata.asset_identifier,
+      selectedAssetId: expectedAssetId,
+      isPrimaryAsset,
+    });
+    return matchesSelectedAsset ? ftMetadata : undefined;
+  }, [
+    ftMetadata,
+    skipClientMetadataFetch,
+    requestedAssetName,
+    ssrAssetId,
+    isLoadingContract,
+    clientAssetId,
+    tokenId,
+    isPrimaryAsset,
+  ]);
+
+  const fallbackAssetName = clientAssetId?.split('::')[1];
+
   const tokenData = useMemo((): MergedTokenData | undefined => {
-    const decimals = ssrTokenData?.decimals ?? ftMetadata?.decimals;
+    const decimals = ssrTokenData?.decimals ?? validatedFtMetadata?.decimals;
 
     const totalSupply = ssrTokenData?.totalSupply ?? (supply ? parseFloat(supply) : undefined);
 
     return {
       ...ssrTokenData,
-      name: ssrTokenData?.name ?? ftMetadata?.metadata?.name ?? ftMetadata?.name,
-      symbol: ssrTokenData?.symbol ?? ftMetadata?.symbol,
-      imageUri: ssrTokenData?.imageUri ?? ftMetadata?.image_uri,
+      name:
+        ssrTokenData?.name ??
+        validatedFtMetadata?.metadata?.name ??
+        validatedFtMetadata?.name ??
+        fallbackAssetName,
+      symbol: ssrTokenData?.symbol ?? validatedFtMetadata?.symbol,
+      imageUri: ssrTokenData?.imageUri ?? validatedFtMetadata?.image_uri,
       decimals,
       totalSupply,
     };
-  }, [ssrTokenData, ftMetadata, supply]);
+  }, [ssrTokenData, validatedFtMetadata, supply, fallbackAssetName]);
 
   const isLoadingTokenData =
     (needsMetadataFetch && isLoadingFtMetadata) ||

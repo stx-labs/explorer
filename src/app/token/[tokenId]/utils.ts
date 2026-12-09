@@ -31,3 +31,25 @@ export function resolveFungibleTokenName(
   const first = fungibleTokens[0]?.name;
   return typeof first === 'string' ? first : undefined;
 }
+
+/**
+ * Checks whether contract-level FT metadata describes the selected fungible token asset.
+ * When `metadataAssetIdentifier` is present, it must match `selectedAssetId`.
+ * When it is absent, metadata is only trusted for the contract's primary (first) fungible token
+ * or when no specific asset was selected.
+ */
+export function isMetadataForSelectedAsset({
+  metadataAssetIdentifier,
+  selectedAssetId,
+  isPrimaryAsset = true,
+}: {
+  metadataAssetIdentifier?: string;
+  selectedAssetId?: string;
+  isPrimaryAsset?: boolean;
+}): boolean {
+  if (!selectedAssetId) return true;
+  if (metadataAssetIdentifier) {
+    return metadataAssetIdentifier === selectedAssetId;
+  }
+  return isPrimaryAsset;
+}

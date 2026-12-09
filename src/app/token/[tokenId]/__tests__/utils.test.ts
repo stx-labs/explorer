@@ -1,4 +1,4 @@
-import { isRiskyNFTContract, resolveFungibleTokenName } from '../utils';
+import { isMetadataForSelectedAsset, isRiskyNFTContract, resolveFungibleTokenName } from '../utils';
 
 describe('isRiskyNFTContract', () => {
   it('should return true for contract names ending with .StacksDao', () => {
@@ -38,5 +38,44 @@ describe('resolveFungibleTokenName', () => {
   it('returns undefined when the contract defines no fungible tokens', () => {
     expect(resolveFungibleTokenName([], 'token-a')).toBeUndefined();
     expect(resolveFungibleTokenName(undefined, 'token-a')).toBeUndefined();
+  });
+});
+
+describe('isMetadataForSelectedAsset', () => {
+  const contractId = 'SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR.multi-ft';
+
+  it('returns true when metadata asset_identifier matches the selected asset', () => {
+    expect(
+      isMetadataForSelectedAsset({
+        metadataAssetIdentifier: `${contractId}::token-b`,
+        selectedAssetId: `${contractId}::token-b`,
+        isPrimaryAsset: false,
+      })
+    ).toBe(true);
+  });
+
+  it('returns false when metadata asset_identifier belongs to a different asset', () => {
+    expect(
+      isMetadataForSelectedAsset({
+        metadataAssetIdentifier: `${contractId}::token-a`,
+        selectedAssetId: `${contractId}::token-b`,
+        isPrimaryAsset: false,
+      })
+    ).toBe(false);
+  });
+
+  it('falls back to isPrimaryAsset when metadata asset_identifier is absent', () => {
+    expect(
+      isMetadataForSelectedAsset({
+        selectedAssetId: `${contractId}::token-a`,
+        isPrimaryAsset: true,
+      })
+    ).toBe(true);
+    expect(
+      isMetadataForSelectedAsset({
+        selectedAssetId: `${contractId}::token-b`,
+        isPrimaryAsset: false,
+      })
+    ).toBe(false);
   });
 });

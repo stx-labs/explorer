@@ -8,7 +8,12 @@ import { callApiWithErrorHandling } from '../../api/callApiWithErrorHandling';
 import { useApiClient } from '../../api/useApiClient';
 import { useGlobalContext } from '../context/useGlobalContext';
 import { Network, NetworkModes } from '../types/network';
-import { ApiSearchResult, FoundResult, SearchResultType } from '../types/search-results';
+import {
+  ApiSearchResult,
+  FoundResult,
+  MempoolTxStatus,
+  SearchResultType,
+} from '../types/search-results';
 import { buildUrl } from '../utils/buildUrl';
 import { hasBnsExtension } from '../utils/utils';
 
@@ -127,7 +132,11 @@ async function lookUpTxByHash(
   }
   return {
     found: true,
-    result: { entity_type: SearchResultType.MempoolTxId, entity_id: data.tx_id },
+    result: {
+      entity_type: SearchResultType.MempoolTxId,
+      entity_id: data.tx_id,
+      status: data.status,
+    },
   };
 }
 
@@ -211,6 +220,14 @@ export function getSearchEntityUrl(activeNetwork: Network, result?: FoundResult 
 
 const RECENT_RESULTS_KEY = 'recentResults';
 const RECENT_RESULTS_LIMIT = 3;
+const MEMPOOL_TX_STATUSES = new Set<string>([
+  'pending',
+  'dropped_replace_by_fee',
+  'dropped_replace_across_fork',
+  'dropped_too_expensive',
+  'dropped_stale_garbage_collect',
+  'dropped_problematic',
+]);
 
 const isRecord = (value: unknown): value is Record<string, any> =>
   typeof value === 'object' && value !== null;
@@ -227,8 +244,18 @@ export function normalizeRecentResult(value: unknown): FoundResult | null {
   const result = value.result;
   switch (entity_type) {
     case SearchResultType.StandardAddress:
-    case SearchResultType.MempoolTxId:
       return { found: true, result: { entity_type, entity_id } };
+    case SearchResultType.MempoolTxId:
+      return {
+        found: true,
+        result: {
+          entity_type,
+          entity_id,
+          ...(typeof result.status === 'string' && MEMPOOL_TX_STATUSES.has(result.status)
+            ? { status: result.status as MempoolTxStatus }
+            : {}),
+        },
+      };
     case SearchResultType.BnsAddress:
       if (typeof result.display_name !== 'string') return null;
       return { found: true, result: { entity_type, entity_id, display_name: result.display_name } };

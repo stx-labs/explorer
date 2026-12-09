@@ -285,13 +285,15 @@ function SearchResultContent({ item }: { item: FoundResult }) {
     case SearchResultType.TxId:
       if (result.tx) return <TxSummaryContent tx={result.tx} />;
       break;
-    case SearchResultType.MempoolTxId:
+    case SearchResultType.MempoolTxId: {
+      const tagType = result.status && result.status !== 'pending' ? 'dropped' : 'pending';
       return (
         <>
           <SearchItemTitle>{truncateMiddleDeprecated(result.entity_id, 8)}</SearchItemTitle>
-          <TxTag type="pending" />
+          <TxTag type={tagType} />
         </>
       );
+    }
     case SearchResultType.ContractAddress:
       if (result.contract) return <ContractContent contract={result.contract} />;
       break;

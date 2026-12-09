@@ -476,7 +476,11 @@ export function Search({ fullScreen = false }: { fullScreen?: boolean }) {
           position={fullScreen && isSearchFieldFocused ? 'relative' : undefined}
         />
         {isSearchFieldFocused && (
-          <SearchResultsWrapper height={fullScreen ? '100vh' : 'auto'}>
+          <SearchResultsWrapper
+            height={fullScreen ? '100dvh' : 'auto'}
+            maxH={fullScreen ? '100dvh' : 'calc(100vh - 6rem)'}
+            overflow="hidden"
+          >
             {isLoading ? (
               <Flex pt={18} pb={3} px={4} justifyContent={'center'}>
                 <Spinner size="md" color="iconSecondary" borderWidth="1px" />
@@ -497,12 +501,20 @@ export function Search({ fullScreen = false }: { fullScreen?: boolean }) {
                   description="Try a transaction ID, block hash or height, address, BNS name, contract ID or name, or token name."
                 />
               ) : (
-                <Stack pt={18}>
+                <Stack
+                  data-testid="search-results-scroll-container"
+                  mt={18}
+                  flex="1 1 auto"
+                  minH={0}
+                  maxH={fullScreen ? 'calc(100dvh - 5.5rem)' : 'min(65vh, calc(100vh - 10rem))'}
+                  overflowY="auto"
+                  overscrollBehavior="contain"
+                >
                   <ResultItems
                     items={searchResults}
                     showEnterHint={resultsMatchInput}
                     px={3}
-                    pb={4}
+                    pb={fullScreen ? 8 : 4}
                   />
                 </Stack>
               )
