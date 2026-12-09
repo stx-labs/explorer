@@ -1,0 +1,132 @@
+import { useGlobalContext } from '@/common/context/useGlobalContext';
+import { useSearchQuery } from '@/common/queries/useSearchQuery';
+import { NetworkModes } from '@/common/types/network';
+import { FoundResult, SearchResultType } from '@/common/types/search-results';
+import { renderWithProviders } from '@/common/utils/test-utils/render-utils';
+import { fireEvent, screen } from '@testing-library/react';
+
+import { Search } from '../Search';
+
+const mockPush = jest.fn();
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
+jest.mock('@/common/context/useGlobalContext');
+jest.mock('@/common/queries/useSearchQuery', () => ({
+  ...jest.requireActual('@/common/queries/useSearchQuery'),
+  useSearchQuery: jest.fn(),
+}));
+
+const mockUseSearchQuery = useSearchQuery as jest.MockedFunction<typeof useSearchQuery>;
+
+const CONTRACT_ID = 'SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR.arkadiko-dao';
+const TOKEN_CONTRACT_ID = 'SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR.arkadiko-token';
+
+const arkadikoResults: FoundResult[] = [
+  {
+    found: true,
+    result: {
+      entity_type: SearchResultType.ContractAddress,
+      entity_id: CONTRACT_ID,
+      contract: { contract_id: CONTRACT_ID } as any,
+    },
+  },
+  {
+    found: true,
+    result: {
+      entity_type: SearchResultType.Token,
+      entity_id: `${TOKEN_CONTRACT_ID}::diko`,
+      token: {
+        asset_identifier: `${TOKEN_CONTRACT_ID}::diko`,
+        asset_type: 'ft',
+        contract_id: TOKEN_CONTRACT_ID,
+        asset_name: 'diko',
+      },
+    },
+  },
+];
+
+/** Search results the mocked query returns, by submitted term. */
+let resultsByTerm: Record<string, FoundResult[]> = {};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  localStorage.clear();
+  resultsByTerm = { arkadiko: arkadikoResults, nothing: [] };
+  (useGlobalContext as jest.Mock).mockReturnValue({
+    activeNetwork: { url: 'https://api.hiro.so', mode: NetworkModes.Mainnet },
+  });
+  mockUseSearchQuery.mockImplementation(
+    (term: string) =>
+      ({
+        data: term ? resultsByTerm[term] : undefined,
+        isLoading: false,
+        isError: false,
+      }) as any
+  );
+});
+
+const input = () => screen.getByRole('searchbox');
+const type = (value: string) => {
+  // Focus first, as a user does: the dropdown only opens on a focused field.
+  fireEvent.focus(input());
+  fireEvent.change(input(), { target: { value } });
+};
+const pressEnter = () => fireEvent.keyDown(input(), { key: 'Enter' });
+
+test('lists every result for the submitted term, with the Enter hint on the first only', () => {
+  renderWithProviders(<Search />);
+  type('arkadiko');
+  pressEnter();
+
+  expect(mockUseSearchQuery).toHaveBeenLastCalledWith('arkadiko');
+  expect(screen.getByText('arkadiko-dao')).toBeInTheDocument();
+  expect(screen.getByText('diko')).toBeInTheDocument();
+  expect(screen.getAllByText('Enter')).toHaveLength(1);
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
+test('Enter opens the top result and remembers it as a recent result', () => {
+  renderWithProviders(<Search />);
+  type('arkadiko');
+  pressEnter();
+  pressEnter();
+
+  expect(mockPush).toHaveBeenCalledWith(`/txid/${encodeURIComponent(CONTRACT_ID)}?chain=mainnet`);
+  expect(JSON.parse(localStorage.getItem('recentResults')!)).toEqual([arkadikoResults[0]]);
+});
+
+test('clicking a result opens it', () => {
+  renderWithProviders(<Search />);
+  type('arkadiko');
+  pressEnter();
+  fireEvent.click(screen.getByText('diko'));
+
+  expect(mockPush).toHaveBeenCalledWith(
+    `/token/${encodeURIComponent(TOKEN_CONTRACT_ID)}?chain=mainnet`
+  );
+});
+
+test('after the term is edited, Enter searches again instead of opening a stale result', () => {
+  renderWithProviders(<Search />);
+  type('arkadiko');
+  pressEnter();
+  type('nothing');
+
+  expect(screen.queryByText('Enter')).not.toBeInTheDocument();
+  pressEnter();
+
+  expect(mockPush).not.toHaveBeenCalled();
+  expect(mockUseSearchQuery).toHaveBeenLastCalledWith('nothing');
+  expect(screen.getByText('No results found.')).toBeInTheDocument();
+});
+
+test('a complete transaction id opens directly without searching', () => {
+  const txId = `0x${'ab'.repeat(32)}`;
+  renderWithProviders(<Search />);
+  type(txId);
+  pressEnter();
+
+  expect(mockPush).toHaveBeenCalledWith(`/txid/${txId}?chain=mainnet`);
+  expect(mockUseSearchQuery).not.toHaveBeenCalledWith(txId);
+});

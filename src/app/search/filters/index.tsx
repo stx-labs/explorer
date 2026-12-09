@@ -9,9 +9,9 @@ import { Flex, Icon, Stack } from '@chakra-ui/react';
 import { Backspace, FunnelSimple } from '@phosphor-icons/react';
 import { usePathname, useSearchParams } from 'next/navigation';
 
-import { filterToFormattedValueMap } from '../../../common/queries/useSearchQuery';
 import { Text } from '../../../ui/Text';
 import { TextLink } from '../../../ui/TextLink';
+import { filterToFormattedValueMap } from '../filter-labels';
 
 export interface FilterProps {
   filters: Record<string, string | undefined>;

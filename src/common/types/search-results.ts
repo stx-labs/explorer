@@ -1,19 +1,34 @@
 'use client';
 
-import { Block, Transaction } from '@stacks/stacks-blockchain-api-types';
+import { OperationResponse } from '@stacks/blockchain-api-client';
+
+/** A single result of `GET /extended/v3/search`, tagged with the kind of entity it refers to. */
+export type ApiSearchResult = OperationResponse['search']['results'][number];
+
+type ApiSearchResultOf<T extends ApiSearchResult['type']> = Extract<
+  ApiSearchResult,
+  { type: T }
+>['result'];
+
+export type TransactionSearchSummary = ApiSearchResultOf<'transaction'>;
+export type SmartContractSearchSummary = ApiSearchResultOf<'smart_contract'>;
+export type TokenSearchSummary = ApiSearchResultOf<'token'>;
 
 export enum SearchResultType {
   TxId = 'tx_id',
   MempoolTxId = 'mempool_tx_id',
   BlockHash = 'block_hash',
+  BitcoinBlock = 'bitcoin_block',
   StandardAddress = 'standard_address',
   BnsAddress = 'bns_address',
   ContractAddress = 'contract_address',
-  UnknownHash = 'unknown_hash',
-  InvalidTerm = 'invalid_term',
-  TxList = 'tx_list',
+  Token = 'token',
 }
 
+/**
+ * One entity the search bar can link to. Results are also persisted in localStorage as "recent
+ * results", so the shape must stay readable across releases: see `normalizeRecentResult`.
+ */
 export interface FoundResult {
   found: true;
   result:
@@ -23,70 +38,55 @@ export interface FoundResult {
     | TxSearchResult
     | MempoolTxSearchResult
     | BlockSearchResult
-    | TxListResult;
+    | BitcoinBlockSearchResult
+    | TokenSearchResult;
 }
-
-export interface NotFoundResult {
-  found: false;
-  result: {
-    entity_type:
-      | SearchResultType.StandardAddress
-      | SearchResultType.BnsAddress
-      | SearchResultType.ContractAddress
-      | SearchResultType.UnknownHash
-      | SearchResultType.InvalidTerm;
-  };
-  error: string;
-}
-
-export type SearchResult = FoundResult | NotFoundResult;
 
 export interface AddressSearchResult {
   entity_type: SearchResultType.StandardAddress;
   entity_id: string;
-  display_name?: string;
-  metadata?: any;
 }
 
 export interface BnsSearchResult {
   entity_type: SearchResultType.BnsAddress;
   entity_id: string;
   display_name: string;
-  metadata?: any;
 }
 
 export interface ContractSearchResult {
   entity_type: SearchResultType.ContractAddress;
   entity_id: string;
-  tx_data?: Partial<Transaction>;
-  metadata?: any;
+  /** Absent for instant (syntax-only) matches, which haven't been looked up yet. */
+  contract?: SmartContractSearchSummary;
 }
 
 export interface TxSearchResult {
   entity_type: SearchResultType.TxId;
   entity_id: string;
-  tx_data: Transaction;
-  metadata?: any;
+  /** Absent for instant (syntax-only) matches, which haven't been looked up yet. */
+  tx?: TransactionSearchSummary;
 }
 
 export interface MempoolTxSearchResult {
   entity_type: SearchResultType.MempoolTxId;
   entity_id: string;
-  tx_data: Partial<Transaction>;
-  metadata?: any;
 }
 
 export interface BlockSearchResult {
   entity_type: SearchResultType.BlockHash;
   entity_id: string;
-  block_data: Partial<Block>;
-  tx_count: number;
-  metadata?: any;
+  block_data: { height: number };
 }
 
-export interface TxListResult {
-  entity_type: SearchResultType.TxList;
+export interface BitcoinBlockSearchResult {
+  entity_type: SearchResultType.BitcoinBlock;
   entity_id: string;
-  txs: Transaction[];
-  metadata?: any;
+  height: number;
+}
+
+export interface TokenSearchResult {
+  entity_type: SearchResultType.Token;
+  /** The asset identifier, `<contract_id>::<asset_name>`. */
+  entity_id: string;
+  token: TokenSearchSummary;
 }

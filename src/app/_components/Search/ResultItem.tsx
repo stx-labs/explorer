@@ -1,39 +1,63 @@
+import { updateRecentResultsLocalStorage } from '@/common/queries/useSearchQuery';
 import { useAppDispatch } from '@/common/state/hooks';
 import {
-  blur,
-  setQuickNavUrl,
-  setSearchTerm,
-  setTempSearchTerm,
-} from '@/features/search/search-slice';
+  FoundResult,
+  SearchResultType,
+  SmartContractSearchSummary,
+  TokenSearchSummary,
+  TransactionSearchSummary,
+} from '@/common/types/search-results';
+import { blur, setSearchTerm, setTempSearchTerm } from '@/features/search/search-slice';
 import { Flex, FlexProps, Icon } from '@chakra-ui/react';
 import { ArrowRight, KeyReturn } from '@phosphor-icons/react';
 import { useRouter } from 'next/navigation';
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useCallback } from 'react';
 
-import {
-  MempoolTenureChangeTransaction,
-  MempoolTransaction,
-  TenureChangeTransaction,
-  Transaction,
-} from '@stacks/stacks-blockchain-api-types';
-
-import {
-  CoinbaseTxs,
-  ContractCallTxs,
-  ContractDeployTxs,
-  TokenTransferTxs,
-} from '../../../common/types/tx';
 import {
   getContractName,
   microToStacksFormatted,
   truncateMiddleDeprecated,
 } from '../../../common/utils/utils';
 import { Text } from '../../../ui/Text';
+import BitcoinCircleIcon from '../../../ui/icons/BitcoinCircleIcon';
 import StxIcon from '../../../ui/icons/StxIcon';
 import { SearchItemTitle } from './SearchItemTitle';
 import { TxTag } from './TxTag';
 
-function ResultItemWrapper({ children, ...props }: FlexProps) {
+type ResultIconType = 'arrow' | 'enter';
+
+/**
+ * Navigates to a search result and closes the search: shared by clicks on a result and by Enter on
+ * the search input. The result is remembered as a recent result.
+ */
+export function useSelectSearchResult() {
+  const dispatch = useAppDispatch();
+  const router = useRouter();
+  return useCallback(
+    (url: string, result?: FoundResult) => {
+      if (result) updateRecentResultsLocalStorage(result);
+      dispatch(blur());
+      router.push(url);
+      dispatch(setTempSearchTerm(''));
+      dispatch(setSearchTerm(''));
+    },
+    [dispatch, router]
+  );
+}
+
+function ResultItemWrapper({
+  children,
+  url,
+  result,
+  iconType,
+  ...props
+}: {
+  children: ReactNode;
+  url: string;
+  result?: FoundResult;
+  iconType?: ResultIconType;
+} & FlexProps) {
+  const selectResult = useSelectSearchResult();
   return (
     <Flex
       background={'surfacePrimary'}
@@ -47,37 +71,19 @@ function ResultItemWrapper({ children, ...props }: FlexProps) {
       _hover={{
         background: 'surfaceFifth',
       }}
+      onClick={() => selectResult(url, result)}
       {...props}
     >
-      {children}
+      <Flex gap={4} flex={'1 1 auto'} minWidth={0} alignItems={'center'}>
+        {children}
+      </Flex>
+      <ResultItemIcon type={iconType} />
     </Flex>
   );
 }
 
-function ResultItemIcon({ type, url }: { type?: 'arrow' | 'enter' | undefined; url: string }) {
-  const dispatch = useAppDispatch();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (type === 'enter') {
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          dispatch(blur());
-          router.push(url);
-          dispatch(setTempSearchTerm(''));
-          dispatch(setSearchTerm(''));
-        }
-      };
-
-      window.addEventListener('keydown', handleKeyDown);
-
-      return () => {
-        window.removeEventListener('keydown', handleKeyDown);
-      };
-    }
-  }, [type, url, dispatch, router]);
-
+/** Hint shown at the end of a row. `enter` marks the row the Enter key opens. */
+function ResultItemIcon({ type }: { type?: ResultIconType }) {
   if (type === 'enter') {
     return (
       <Flex
@@ -105,248 +111,111 @@ function ResultItemIcon({ type, url }: { type?: 'arrow' | 'enter' | undefined; u
   return null;
 }
 
-export function ResultItem({
-  value,
-  url,
-  iconType = 'arrow',
-}: {
-  value: string;
-  url: string;
-  iconType?: 'arrow' | 'enter';
-}) {
-  const dispatch = useAppDispatch();
-  const router = useRouter();
+function SecondaryText({ children }: { children: ReactNode }) {
   return (
-    <ResultItemWrapper
-      onClick={() => {
-        dispatch(blur());
-        router.push(url);
-        dispatch(setTempSearchTerm(''));
-        dispatch(setSearchTerm(''));
-      }}
-    >
-      <SearchItemTitle>{value}</SearchItemTitle>
-      <ResultItemIcon type={iconType} url={url} />
-    </ResultItemWrapper>
+    <Text fontSize={'sm'} color={'textPrimary'} whiteSpace={'nowrap'}>
+      {children}
+    </Text>
   );
 }
 
-function TxResultItem({
-  tx,
-  children,
-  iconType = 'arrow',
-  url,
-}: {
-  tx: Transaction | MempoolTransaction;
-  children: ReactNode;
-  iconType?: 'arrow' | 'enter';
-  url: string;
-}) {
-  const dispatch = useAppDispatch();
-  useEffect(() => {
-    dispatch(setQuickNavUrl(url));
-    return () => {
-      dispatch(setQuickNavUrl(''));
-    };
-  }, [dispatch, url]);
-  const router = useRouter();
+function TxSummaryContent({ tx, url }: { tx: TransactionSearchSummary; url: string }) {
+  const status = tx.status === 'success' ? 'confirmed' : 'failed';
+  switch (tx.type) {
+    case 'token_transfer':
+      return (
+        <>
+          <SearchItemTitle href={url}>
+            {microToStacksFormatted(tx.token_transfer.amount)} STX
+          </SearchItemTitle>
+          <Flex gap={1.5} alignItems={'center'}>
+            <SecondaryText>{truncateMiddleDeprecated(tx.sender.address, 4)}</SecondaryText>
+            <Icon h={4} w={4} color={'textTertiary'}>
+              <ArrowRight />
+            </Icon>
+            <Text fontSize={'sm'} color={'textSecondary'} whiteSpace={'nowrap'}>
+              {truncateMiddleDeprecated(tx.token_transfer.recipient, 4)}
+            </Text>
+          </Flex>
+          <TxTag type={status} />
+        </>
+      );
+    default: {
+      const title =
+        tx.type === 'contract_call'
+          ? tx.contract_call.function_name
+          : tx.type === 'smart_contract'
+            ? getContractName(tx.smart_contract.contract_id)
+            : tx.type === 'coinbase'
+              ? 'Coinbase'
+              : tx.type === 'tenure_change'
+                ? 'Tenure Change'
+                : 'Poison Microblock';
+      return (
+        <>
+          <SearchItemTitle href={url}>{title}</SearchItemTitle>
+          <SecondaryText>{truncateMiddleDeprecated(tx.tx_id, 4)}</SecondaryText>
+          <TxTag type={status} />
+        </>
+      );
+    }
+  }
+}
+
+function ContractContent({ contract, url }: { contract: SmartContractSearchSummary; url: string }) {
   return (
-    <ResultItemWrapper
-      onClick={() => {
-        dispatch(blur());
-        router.push(url);
-        dispatch(setTempSearchTerm(''));
-        dispatch(setSearchTerm(''));
-      }}
-    >
-      <Flex gap={4} flex={'1 1 auto'} minWidth={0}>
-        {children}
-        <TxTag
-          type={
-            tx.tx_status === 'pending'
-              ? 'pending'
-              : tx.tx_status === 'success'
-                ? 'confirmed'
-                : 'failed'
-          }
-        />
-      </Flex>
-      <ResultItemIcon type={iconType} url={url} />
-    </ResultItemWrapper>
+    <>
+      <SearchItemTitle href={url}>{getContractName(contract.contract_id)}</SearchItemTitle>
+      <SecondaryText>
+        {truncateMiddleDeprecated(contract.contract_id.split('.')[0], 4)}
+      </SecondaryText>
+    </>
   );
 }
 
-export function TokenTransferResultItem({
-  tx,
-  url,
-  iconType = 'arrow',
-}: {
-  tx: TokenTransferTxs;
-  url: string;
-  iconType?: 'arrow' | 'enter';
-}) {
+function TokenContent({ token, url }: { token: TokenSearchSummary; url: string }) {
   return (
-    <TxResultItem tx={tx} iconType={iconType} url={url}>
-      <SearchItemTitle href={url}>
-        {microToStacksFormatted(tx.token_transfer.amount)} STX
-      </SearchItemTitle>
-      <Flex gap={1.5} alignItems={'center'}>
-        <Text fontSize={'sm'} color={'textPrimary'} whiteSpace={'nowrap'}>
-          {truncateMiddleDeprecated(tx.sender_address, 4)}
-        </Text>
-        <Icon h={4} w={4} color={'textTertiary'}>
-          <ArrowRight />
-        </Icon>
-        <Text fontSize={'sm'} color={'textSecondary'} whiteSpace={'nowrap'}>
-          {truncateMiddleDeprecated(tx.token_transfer.recipient_address, 4)}
-        </Text>
-      </Flex>
-    </TxResultItem>
-  );
-}
-
-export function ContractDeployResultItem({
-  tx,
-  url,
-  iconType,
-}: {
-  tx: ContractDeployTxs;
-  url: string;
-  iconType?: 'arrow' | 'enter';
-}) {
-  return (
-    <TxResultItem tx={tx} url={url} iconType={iconType}>
-      <SearchItemTitle href={url}>{getContractName(tx.smart_contract.contract_id)}</SearchItemTitle>
-      <Text fontSize={'sm'} color={'textPrimary'} whiteSpace={'nowrap'}>
-        {truncateMiddleDeprecated(tx.tx_id, 4)}
+    <>
+      <SearchItemTitle href={url}>{token.asset_name}</SearchItemTitle>
+      <SecondaryText>{getContractName(token.contract_id)}</SecondaryText>
+      <Text
+        fontSize={'xs'}
+        fontWeight={'medium'}
+        color={'textSecondary'}
+        background={'surfaceTertiary'}
+        borderRadius={'redesign.md'}
+        px={1.5}
+        py={0.5}
+      >
+        {token.asset_type === 'ft' ? 'Token' : 'NFT'}
       </Text>
-    </TxResultItem>
+    </>
   );
 }
 
-export function ContractCallResultItem({
-  tx,
-  url,
-  iconType = 'arrow',
-}: {
-  tx: ContractCallTxs;
-  url: string;
-  iconType?: 'arrow' | 'enter';
-}) {
-  return (
-    <TxResultItem tx={tx} url={url} iconType={iconType}>
-      <SearchItemTitle href={url}>{tx.contract_call.function_name}</SearchItemTitle>
-      <Text fontSize={'sm'} color={'textPrimary'} whiteSpace={'nowrap'}>
-        {truncateMiddleDeprecated(tx.tx_id, 4)}
-      </Text>
-    </TxResultItem>
-  );
-}
-
-export function CoinbaseResultItem({
-  tx,
-  url,
-  iconType = 'arrow',
-}: {
-  tx: CoinbaseTxs;
-  url: string;
-  iconType?: 'arrow' | 'enter';
-}) {
-  return (
-    <TxResultItem tx={tx} url={url} iconType={iconType}>
-      <SearchItemTitle href={url}>Coinbase</SearchItemTitle>
-      <Text fontSize={'sm'} color={'textPrimary'} whiteSpace={'nowrap'}>
-        {truncateMiddleDeprecated(tx.tx_id, 4)}
-      </Text>
-    </TxResultItem>
-  );
-}
-
-export function TenureChangeResultItem({
-  tx,
-  url,
-  iconType = 'arrow',
-}: {
-  tx: TenureChangeTransaction | MempoolTenureChangeTransaction;
-  url: string;
-  iconType?: 'arrow' | 'enter';
-}) {
-  return (
-    <TxResultItem tx={tx} url={url} iconType={iconType}>
-      <SearchItemTitle href={url}>Tenure Change</SearchItemTitle>
-      <Text fontSize={'sm'} color={'textPrimary'} whiteSpace={'nowrap'}>
-        {truncateMiddleDeprecated(tx.tx_id, 4)}
-      </Text>
-    </TxResultItem>
-  );
-}
-
-export function BnsResultItem({
-  bns,
-  address,
-  url,
-  iconType = 'arrow',
-}: {
-  bns: string;
-  address: string;
-  url: string;
-  iconType?: 'arrow' | 'enter';
-}) {
-  const router = useRouter();
-  const dispatch = useAppDispatch();
-  return (
-    <ResultItemWrapper
-      onClick={() => {
-        dispatch(blur());
-        router.push(url);
-        dispatch(setTempSearchTerm(''));
-        dispatch(setSearchTerm(''));
-      }}
-    >
-      <Flex gap={4} flex={'1 1 auto'} minWidth={0}>
-        <SearchItemTitle href={url}>{bns}</SearchItemTitle>
-        <Text fontSize={'sm'} color={'textPrimary'} whiteSpace={'nowrap'}>
-          {truncateMiddleDeprecated(address, 5)}
-        </Text>
-      </Flex>
-      <ResultItemIcon type={iconType} url={url} />
-    </ResultItemWrapper>
-  );
-}
-
-export function BlockResultItem({
+function BlockContent({
   height,
   hash,
   url,
-  iconType = 'arrow',
+  chain,
 }: {
   height: number;
   hash: string;
   url: string;
-  iconType?: 'arrow' | 'enter';
+  chain: 'stx' | 'btc';
 }) {
-  const router = useRouter();
-  const dispatch = useAppDispatch();
   return (
-    <ResultItemWrapper
-      py={2.5}
-      onClick={() => {
-        dispatch(blur());
-        router.push(url);
-        dispatch(setTempSearchTerm(''));
-        dispatch(setSearchTerm(''));
-      }}
-    >
-      <Flex gap={4} flex={'1 1 auto'} minWidth={0}>
-        <SearchItemTitle href={url}>
-          <Flex
-            alignItems={'center'}
-            gap={1.5}
-            background={'surfaceTertiary'}
-            px={1.5}
-            py={1}
-            borderRadius={'redesign.md'}
-          >
+    <>
+      <SearchItemTitle href={url}>
+        <Flex
+          alignItems={'center'}
+          gap={1.5}
+          background={'surfaceTertiary'}
+          px={1.5}
+          py={1}
+          borderRadius={'redesign.md'}
+        >
+          {chain === 'stx' ? (
             <Icon
               h={4}
               w={4}
@@ -357,22 +226,85 @@ export function BlockResultItem({
             >
               <StxIcon />
             </Icon>
-            <Text
-              color={'textPrimary'}
-              textDecoration={'underline'}
-              fontSize={'sm'}
-              lineHeight={'base'}
-              fontFamily="var(--font-matter-mono)"
-            >
-              #{height}
-            </Text>
-          </Flex>
-        </SearchItemTitle>
-        <Text fontSize={'sm'} color={'textPrimary'} whiteSpace={'nowrap'}>
-          {truncateMiddleDeprecated(hash, 4)}
-        </Text>
-      </Flex>
-      <ResultItemIcon type={iconType} url={url} />
+          ) : (
+            <Icon h={4} w={4} color={'accent.bitcoin-500'}>
+              <BitcoinCircleIcon />
+            </Icon>
+          )}
+          <Text
+            color={'textPrimary'}
+            textDecoration={'underline'}
+            fontSize={'sm'}
+            lineHeight={'base'}
+            fontFamily="var(--font-matter-mono)"
+          >
+            #{height}
+          </Text>
+        </Flex>
+      </SearchItemTitle>
+      <SecondaryText>{truncateMiddleDeprecated(hash, 4)}</SecondaryText>
+    </>
+  );
+}
+
+function SearchResultContent({ item, url }: { item: FoundResult; url: string }) {
+  const result = item.result;
+  switch (result.entity_type) {
+    case SearchResultType.BnsAddress:
+      return (
+        <>
+          <SearchItemTitle href={url}>{result.display_name}</SearchItemTitle>
+          <SecondaryText>{truncateMiddleDeprecated(result.entity_id, 5)}</SecondaryText>
+        </>
+      );
+    case SearchResultType.BlockHash:
+      return (
+        <BlockContent
+          height={result.block_data.height}
+          hash={result.entity_id}
+          url={url}
+          chain="stx"
+        />
+      );
+    case SearchResultType.BitcoinBlock:
+      return <BlockContent height={result.height} hash={result.entity_id} url={url} chain="btc" />;
+    case SearchResultType.TxId:
+      if (result.tx) return <TxSummaryContent tx={result.tx} url={url} />;
+      break;
+    case SearchResultType.MempoolTxId:
+      return (
+        <>
+          <SearchItemTitle href={url}>
+            {truncateMiddleDeprecated(result.entity_id, 8)}
+          </SearchItemTitle>
+          <TxTag type="pending" />
+        </>
+      );
+    case SearchResultType.ContractAddress:
+      if (result.contract) return <ContractContent contract={result.contract} url={url} />;
+      break;
+    case SearchResultType.Token:
+      return <TokenContent token={result.token} url={url} />;
+  }
+  // Addresses, and instant (syntax-only) matches that haven't been looked up yet.
+  return <SearchItemTitle>{result.entity_id}</SearchItemTitle>;
+}
+
+export function SearchResultItem({
+  item,
+  url,
+  iconType = 'arrow',
+}: {
+  item: FoundResult;
+  url: string;
+  iconType?: ResultIconType;
+}) {
+  const isBlock =
+    item.result.entity_type === SearchResultType.BlockHash ||
+    item.result.entity_type === SearchResultType.BitcoinBlock;
+  return (
+    <ResultItemWrapper url={url} result={item} iconType={iconType} py={isBlock ? 2.5 : 3}>
+      <SearchResultContent item={item} url={url} />
     </ResultItemWrapper>
   );
 }
