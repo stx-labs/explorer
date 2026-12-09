@@ -8,6 +8,7 @@ import { PrincipalTransactionSummaryListResponse } from '@/common/types/tx-v3';
 import { ReactNode, createContext, useContext, useMemo } from 'react';
 
 import { MergedTokenData } from '../../types';
+import { resolveFungibleTokenName } from '../../utils';
 
 interface TokenIdPageDataContextType {
   stxPrice: number;
@@ -30,6 +31,7 @@ const TokenIdPageDataContext = createContext<TokenIdPageDataContextType | undefi
 interface TokenIdPageDataProviderProps
   extends Omit<TokenIdPageDataContextType, 'isLoadingTokenData'> {
   children: ReactNode;
+  requestedAssetName?: string;
 }
 
 export function TokenIdPageDataProvider({
@@ -42,6 +44,7 @@ export function TokenIdPageDataProvider({
   txBlockTime,
   txId,
   assetId: ssrAssetId,
+  requestedAssetName,
   holders: ssrHolders,
   supply: ssrSupply,
   numFunctions: ssrNumFunctions,
@@ -53,9 +56,9 @@ export function TokenIdPageDataProvider({
   const clientAssetId = useMemo(() => {
     if (ssrAssetId) return ssrAssetId;
     if (!contractInfo?.abi) return undefined;
-    const ftName = contractInfo.abi.fungible_tokens?.[0]?.name;
+    const ftName = resolveFungibleTokenName(contractInfo.abi.fungible_tokens, requestedAssetName);
     return ftName ? `${tokenId}::${ftName}` : undefined;
-  }, [ssrAssetId, contractInfo, tokenId]);
+  }, [ssrAssetId, contractInfo, tokenId, requestedAssetName]);
 
   const needsMetadataFetch = !ssrTokenData || typeof ssrTokenData.decimals !== 'number';
 

@@ -60,6 +60,7 @@ function ResultItemWrapper({
   const selectResult = useSelectSearchResult();
   return (
     <Flex
+      asChild
       background={'surfacePrimary'}
       borderRadius={'redesign.md'}
       px={3.5}
@@ -68,16 +69,40 @@ function ResultItemWrapper({
       gap={2}
       justifyContent={'space-between'}
       cursor={'pointer'}
+      textDecoration={'none'}
       _hover={{
         background: 'surfaceFifth',
       }}
-      onClick={() => selectResult(url, result)}
+      _focusVisible={{
+        background: 'surfaceFifth',
+        outline: '2px solid',
+        outlineColor: 'borderPrimary',
+        outlineOffset: '1px',
+      }}
       {...props}
     >
-      <Flex gap={4} flex={'1 1 auto'} minWidth={0} alignItems={'center'}>
-        {children}
-      </Flex>
-      <ResultItemIcon type={iconType} />
+      <a
+        href={url}
+        onClick={event => {
+          if (
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            event.button !== 0
+          ) {
+            if (result) updateRecentResultsLocalStorage(result);
+            return;
+          }
+          event.preventDefault();
+          selectResult(url, result);
+        }}
+      >
+        <Flex gap={4} flex={'1 1 auto'} minWidth={0} alignItems={'center'}>
+          {children}
+        </Flex>
+        <ResultItemIcon type={iconType} />
+      </a>
     </Flex>
   );
 }
@@ -119,15 +144,13 @@ function SecondaryText({ children }: { children: ReactNode }) {
   );
 }
 
-function TxSummaryContent({ tx, url }: { tx: TransactionSearchSummary; url: string }) {
+function TxSummaryContent({ tx }: { tx: TransactionSearchSummary }) {
   const status = tx.status === 'success' ? 'confirmed' : 'failed';
   switch (tx.type) {
     case 'token_transfer':
       return (
         <>
-          <SearchItemTitle href={url}>
-            {microToStacksFormatted(tx.token_transfer.amount)} STX
-          </SearchItemTitle>
+          <SearchItemTitle>{microToStacksFormatted(tx.token_transfer.amount)} STX</SearchItemTitle>
           <Flex gap={1.5} alignItems={'center'}>
             <SecondaryText>{truncateMiddleDeprecated(tx.sender.address, 4)}</SecondaryText>
             <Icon h={4} w={4} color={'textTertiary'}>
@@ -153,7 +176,7 @@ function TxSummaryContent({ tx, url }: { tx: TransactionSearchSummary; url: stri
                 : 'Poison Microblock';
       return (
         <>
-          <SearchItemTitle href={url}>{title}</SearchItemTitle>
+          <SearchItemTitle>{title}</SearchItemTitle>
           <SecondaryText>{truncateMiddleDeprecated(tx.tx_id, 4)}</SecondaryText>
           <TxTag type={status} />
         </>
@@ -162,10 +185,10 @@ function TxSummaryContent({ tx, url }: { tx: TransactionSearchSummary; url: stri
   }
 }
 
-function ContractContent({ contract, url }: { contract: SmartContractSearchSummary; url: string }) {
+function ContractContent({ contract }: { contract: SmartContractSearchSummary }) {
   return (
     <>
-      <SearchItemTitle href={url}>{getContractName(contract.contract_id)}</SearchItemTitle>
+      <SearchItemTitle>{getContractName(contract.contract_id)}</SearchItemTitle>
       <SecondaryText>
         {truncateMiddleDeprecated(contract.contract_id.split('.')[0], 4)}
       </SecondaryText>
@@ -173,10 +196,10 @@ function ContractContent({ contract, url }: { contract: SmartContractSearchSumma
   );
 }
 
-function TokenContent({ token, url }: { token: TokenSearchSummary; url: string }) {
+function TokenContent({ token }: { token: TokenSearchSummary }) {
   return (
     <>
-      <SearchItemTitle href={url}>{token.asset_name}</SearchItemTitle>
+      <SearchItemTitle>{token.asset_name}</SearchItemTitle>
       <SecondaryText>{getContractName(token.contract_id)}</SecondaryText>
       <Text
         fontSize={'xs'}
@@ -196,17 +219,15 @@ function TokenContent({ token, url }: { token: TokenSearchSummary; url: string }
 function BlockContent({
   height,
   hash,
-  url,
   chain,
 }: {
   height: number;
   hash: string;
-  url: string;
   chain: 'stx' | 'btc';
 }) {
   return (
     <>
-      <SearchItemTitle href={url}>
+      <SearchItemTitle>
         <Flex
           alignItems={'center'}
           gap={1.5}
@@ -247,44 +268,35 @@ function BlockContent({
   );
 }
 
-function SearchResultContent({ item, url }: { item: FoundResult; url: string }) {
+function SearchResultContent({ item }: { item: FoundResult }) {
   const result = item.result;
   switch (result.entity_type) {
     case SearchResultType.BnsAddress:
       return (
         <>
-          <SearchItemTitle href={url}>{result.display_name}</SearchItemTitle>
+          <SearchItemTitle>{result.display_name}</SearchItemTitle>
           <SecondaryText>{truncateMiddleDeprecated(result.entity_id, 5)}</SecondaryText>
         </>
       );
     case SearchResultType.BlockHash:
-      return (
-        <BlockContent
-          height={result.block_data.height}
-          hash={result.entity_id}
-          url={url}
-          chain="stx"
-        />
-      );
+      return <BlockContent height={result.block_data.height} hash={result.entity_id} chain="stx" />;
     case SearchResultType.BitcoinBlock:
-      return <BlockContent height={result.height} hash={result.entity_id} url={url} chain="btc" />;
+      return <BlockContent height={result.height} hash={result.entity_id} chain="btc" />;
     case SearchResultType.TxId:
-      if (result.tx) return <TxSummaryContent tx={result.tx} url={url} />;
+      if (result.tx) return <TxSummaryContent tx={result.tx} />;
       break;
     case SearchResultType.MempoolTxId:
       return (
         <>
-          <SearchItemTitle href={url}>
-            {truncateMiddleDeprecated(result.entity_id, 8)}
-          </SearchItemTitle>
+          <SearchItemTitle>{truncateMiddleDeprecated(result.entity_id, 8)}</SearchItemTitle>
           <TxTag type="pending" />
         </>
       );
     case SearchResultType.ContractAddress:
-      if (result.contract) return <ContractContent contract={result.contract} url={url} />;
+      if (result.contract) return <ContractContent contract={result.contract} />;
       break;
     case SearchResultType.Token:
-      return <TokenContent token={result.token} url={url} />;
+      return <TokenContent token={result.token} />;
   }
   // Addresses, and instant (syntax-only) matches that haven't been looked up yet.
   return <SearchItemTitle>{result.entity_id}</SearchItemTitle>;
@@ -304,7 +316,7 @@ export function SearchResultItem({
     item.result.entity_type === SearchResultType.BitcoinBlock;
   return (
     <ResultItemWrapper url={url} result={item} iconType={iconType} py={isBlock ? 2.5 : 3}>
-      <SearchResultContent item={item} url={url} />
+      <SearchResultContent item={item} />
     </ResultItemWrapper>
   );
 }

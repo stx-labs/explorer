@@ -4,6 +4,7 @@ import { NetworkModes } from '@/common/types/network';
 import { FoundResult, SearchResultType } from '@/common/types/search-results';
 import { renderWithProviders } from '@/common/utils/test-utils/render-utils';
 import { fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { Search } from '../Search';
 
@@ -48,6 +49,7 @@ const arkadikoResults: FoundResult[] = [
 
 /** Search results the mocked query returns, by submitted term. */
 let resultsByTerm: Record<string, FoundResult[]> = {};
+const mockRefetch = jest.fn();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -61,7 +63,9 @@ beforeEach(() => {
       ({
         data: term ? resultsByTerm[term] : undefined,
         isLoading: false,
+        isFetching: false,
         isError: false,
+        refetch: mockRefetch,
       }) as any
   );
 });
@@ -103,8 +107,31 @@ test('clicking a result opens it', () => {
   fireEvent.click(screen.getByText('diko'));
 
   expect(mockPush).toHaveBeenCalledWith(
-    `/token/${encodeURIComponent(TOKEN_CONTRACT_ID)}?chain=mainnet`
+    `/token/${encodeURIComponent(TOKEN_CONTRACT_ID)}?asset=diko&chain=mainnet`
   );
+});
+
+test('ranked results are focusable links so keyboard users can open lower-ranked matches', async () => {
+  const user = userEvent.setup();
+  renderWithProviders(<Search />);
+  type('arkadiko');
+  pressEnter();
+
+  const links = screen.getAllByRole('link');
+  expect(links).toHaveLength(2);
+  expect(links[1]).toHaveAttribute(
+    'href',
+    `/token/${encodeURIComponent(TOKEN_CONTRACT_ID)}?asset=diko&chain=mainnet`
+  );
+
+  links[1].focus();
+  expect(links[1]).toHaveFocus();
+  await user.keyboard('{Enter}');
+
+  expect(mockPush).toHaveBeenCalledWith(
+    `/token/${encodeURIComponent(TOKEN_CONTRACT_ID)}?asset=diko&chain=mainnet`
+  );
+  expect(JSON.parse(localStorage.getItem('recentResults')!)).toEqual([arkadikoResults[1]]);
 });
 
 test('after the term is edited, Enter searches again instead of opening a stale result', () => {
@@ -121,12 +148,57 @@ test('after the term is edited, Enter searches again instead of opening a stale 
   expect(screen.getByText('No results found.')).toBeInTheDocument();
 });
 
-test('a complete transaction id opens directly without searching', () => {
-  const txId = `0x${'ab'.repeat(32)}`;
+test('a complete address opens directly without searching', () => {
+  const address = 'SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR';
   renderWithProviders(<Search />);
-  type(txId);
+  type(address);
   pressEnter();
 
-  expect(mockPush).toHaveBeenCalledWith(`/txid/${txId}?chain=mainnet`);
-  expect(mockUseSearchQuery).not.toHaveBeenCalledWith(txId);
+  expect(mockPush).toHaveBeenCalledWith(`/address/${address}?chain=mainnet`);
+  expect(mockUseSearchQuery).not.toHaveBeenCalledWith(address);
+});
+
+test('a complete 0x-prefixed hash goes through search so block hashes are not treated as tx ids', () => {
+  const blockHash = `0x${'ab'.repeat(32)}`;
+  resultsByTerm[blockHash] = [
+    {
+      found: true,
+      result: {
+        entity_type: SearchResultType.BlockHash,
+        entity_id: blockHash,
+        block_data: { height: 900000 },
+      },
+    },
+  ];
+  renderWithProviders(<Search />);
+  type(blockHash);
+  pressEnter();
+
+  expect(mockUseSearchQuery).toHaveBeenLastCalledWith(blockHash);
+  expect(mockPush).not.toHaveBeenCalled();
+
+  pressEnter();
+  expect(mockPush).toHaveBeenCalledWith(`/block/${blockHash}?chain=mainnet`);
+});
+
+test('resubmitting a failed query refetches instead of staying stuck on the error message', () => {
+  mockUseSearchQuery.mockImplementation(
+    (term: string) =>
+      ({
+        data: undefined,
+        isLoading: false,
+        isFetching: false,
+        isError: !!term,
+        refetch: mockRefetch,
+      }) as any
+  );
+
+  renderWithProviders(<Search />);
+  type('arkadiko');
+  pressEnter();
+  expect(screen.getByText('Search is unavailable right now.')).toBeInTheDocument();
+  expect(mockRefetch).not.toHaveBeenCalled();
+
+  pressEnter();
+  expect(mockRefetch).toHaveBeenCalledTimes(1);
 });

@@ -161,6 +161,53 @@ describe('searchEntities', () => {
     await expect(searchEntities(client, NetworkModes.Mainnet, HASH)).resolves.toEqual([]);
   });
 
+  test('keeps block results when the optional transaction lookup fails', async () => {
+    const client = {
+      GET: jest.fn(async (path: string) => {
+        if (path === '/extended/v3/search') {
+          return ok({ results: [{ type: 'block', result: { hash: TX_ID, height: 5 } }] });
+        }
+        if (path === '/extended/v3/transactions/{tx_id}') {
+          throw new Error('network error');
+        }
+        throw new Error(`unexpected path ${path}`);
+      }),
+    } as any;
+
+    const results = await searchEntities(client, NetworkModes.Mainnet, TX_ID);
+    expect(results).toEqual([
+      {
+        found: true,
+        result: {
+          entity_type: SearchResultType.BlockHash,
+          entity_id: TX_ID,
+          block_data: { height: 5 },
+        },
+      },
+    ]);
+  });
+
+  test('propagates transaction lookup failure when search returned no results', async () => {
+    const client = {
+      GET: jest.fn(async (path: string) => {
+        if (path === '/extended/v3/search') return ok({ results: [] });
+        if (path === '/extended/v3/transactions/{tx_id}') throw new Error('network error');
+        throw new Error(`unexpected path ${path}`);
+      }),
+    } as any;
+
+    await expect(searchEntities(client, NetworkModes.Mainnet, HASH)).rejects.toThrow(
+      'network error'
+    );
+  });
+
+  test('propagates non-404 transaction lookup HTTP errors when search returned no results', async () => {
+    const client = mockClient({ tx: fail(500) });
+    await expect(searchEntities(client, NetworkModes.Mainnet, HASH)).rejects.toThrow(
+      'Transaction lookup failed (500)'
+    );
+  });
+
   test('resolves BNS names through the BNS SDK instead of the API', async () => {
     mockGetNameInfo.mockResolvedValue({ owner: ADDRESS } as any);
     const client = mockClient({});
@@ -263,14 +310,29 @@ describe('getSearchEntityUrl', () => {
   const urlFor = (result: FoundResult['result']) =>
     getSearchEntityUrl(network, { found: true, result });
 
-  test('links fungible tokens to their token page', () => {
+  test('links fungible tokens to their token page preserving the asset name', () => {
     expect(
       urlFor({
         entity_type: SearchResultType.Token,
         entity_id: tokenSummary.asset_identifier,
         token: tokenSummary as any,
       })
-    ).toBe(`/token/${encodeURIComponent(CONTRACT_ID)}?chain=mainnet`);
+    ).toBe(`/token/${encodeURIComponent(CONTRACT_ID)}?asset=diko&chain=mainnet`);
+  });
+
+  test('gives distinct URLs to multiple fungible tokens in the same contract', () => {
+    const first = urlFor({
+      entity_type: SearchResultType.Token,
+      entity_id: `${CONTRACT_ID}::token-a`,
+      token: { ...tokenSummary, asset_name: 'token-a' } as any,
+    });
+    const second = urlFor({
+      entity_type: SearchResultType.Token,
+      entity_id: `${CONTRACT_ID}::token-b`,
+      token: { ...tokenSummary, asset_name: 'token-b' } as any,
+    });
+    expect(first).toBe(`/token/${encodeURIComponent(CONTRACT_ID)}?asset=token-a&chain=mainnet`);
+    expect(second).toBe(`/token/${encodeURIComponent(CONTRACT_ID)}?asset=token-b&chain=mainnet`);
   });
 
   test('links NFTs to their contract page', () => {

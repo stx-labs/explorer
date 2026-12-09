@@ -109,9 +109,18 @@ async function lookUpTxByHash(
   const txId = `0x${hash.replace(/^0x/i, '').toLowerCase()}`;
   // Called without `callApiWithErrorHandling`: a 404 is the expected outcome for most hashes, not
   // an error worth reporting.
-  const { data } = await apiClient.GET('/extended/v3/transactions/{tx_id}', {
+  const { data, error, response } = await apiClient.GET('/extended/v3/transactions/{tx_id}', {
     params: { path: { tx_id: txId } },
   });
+  if (error) {
+    if (response?.status === 404) return null;
+    throw new ApiError({
+      message: `Transaction lookup failed${response?.status ? ` (${response.status})` : ''}`,
+      status: response?.status,
+      endpoint: '/extended/v3/transactions/{tx_id}',
+      method: 'GET',
+    });
+  }
   if (!data) return null;
   if ('block' in data) {
     return { found: true, result: { entity_type: SearchResultType.TxId, entity_id: data.tx_id } };
@@ -147,8 +156,12 @@ export async function searchEntities(
 
   const results = apiResults.map(apiSearchResultToFoundResult);
   if (FULL_HASH_REGEX.test(term) && !apiResults.some(r => r.type === 'transaction')) {
-    const txResult = await lookUpTxByHash(apiClient, term);
-    if (txResult) results.unshift(txResult);
+    try {
+      const txResult = await lookUpTxByHash(apiClient, term);
+      if (txResult) results.unshift(txResult);
+    } catch (error) {
+      if (results.length === 0) throw error;
+    }
   }
   return results;
 }
@@ -184,10 +197,14 @@ export function getSearchEntityUrl(activeNetwork: Network, result?: FoundResult 
       return buildUrl(`/address/${encodeURIComponent(entity_id)}`, activeNetwork);
     case SearchResultType.Token: {
       // Fungible tokens have a token page; NFT collections only have their contract's page.
-      const { asset_type, contract_id } = result.result.token;
-      return asset_type === 'ft'
-        ? buildUrl(`/token/${encodeURIComponent(contract_id)}`, activeNetwork)
-        : buildUrl(`/txid/${encodeURIComponent(contract_id)}`, activeNetwork);
+      const { asset_type, contract_id, asset_name } = result.result.token;
+      if (asset_type === 'ft') {
+        const path = asset_name
+          ? `/token/${encodeURIComponent(contract_id)}?asset=${encodeURIComponent(asset_name)}`
+          : `/token/${encodeURIComponent(contract_id)}`;
+        return buildUrl(path, activeNetwork);
+      }
+      return buildUrl(`/txid/${encodeURIComponent(contract_id)}`, activeNetwork);
     }
   }
 }

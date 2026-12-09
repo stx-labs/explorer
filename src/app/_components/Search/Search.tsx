@@ -23,11 +23,7 @@ import {
 } from '../../../common/queries/useSearchQuery';
 import { useAppDispatch, useAppSelector } from '../../../common/state/hooks';
 import { FoundResult, SearchResultType } from '../../../common/types/search-results';
-import {
-  validateStacksAddress,
-  validateStacksContractId,
-  validateTxId,
-} from '../../../common/utils/utils';
+import { validateStacksAddress, validateStacksContractId } from '../../../common/utils/utils';
 import {
   blur,
   clearSearchTerm,
@@ -47,23 +43,15 @@ import { SearchResultItem, useSelectSearchResult } from './ResultItem';
 import { SearchDoubleGradientBorderWrapper } from './SearchDoubleGradientBorderWrapper';
 
 /**
- * checks if the input matches the format of a txid, address, or contract ID.
- * If it does, returns a synthetic FoundResult that can be displayed immediately.
+ * Checks if the input unambiguously matches a Stacks address or contract ID.
+ * Complete 0x-prefixed 32-byte hashes are intentionally excluded because transaction IDs,
+ * Stacks block hashes, and Bitcoin block hashes share the same format and must be resolved
+ * through v3 search.
  */
 function getInstantSearchResult(input: string): FoundResult | null {
   if (!input || input.trim() === '') return null;
 
   const trimmedInput = input.trim();
-
-  if (validateTxId(trimmedInput)) {
-    return {
-      found: true,
-      result: {
-        entity_type: SearchResultType.TxId,
-        entity_id: trimmedInput,
-      },
-    } as FoundResult;
-  }
 
   if (validateStacksContractId(trimmedInput)) {
     return {
@@ -392,7 +380,8 @@ export function Search({ fullScreen = false }: { fullScreen?: boolean }) {
   const searchTerm = useAppSelector(selectSearchTerm);
   const tempSearchTerm = useAppSelector(selectTempSearchTerm);
   const searchResponse = useSearchQuery(searchTerm);
-  const isLoading = searchResponse.isLoading;
+  const { isError, isFetching, refetch } = searchResponse;
+  const isLoading = searchResponse.isLoading || (isError && isFetching);
   const searchResults = searchResponse.data;
   // Results on screen belong to the submitted term; once the input changes, Enter searches again
   // rather than opening a result for the previous term.
@@ -416,11 +405,17 @@ export function Search({ fullScreen = false }: { fullScreen?: boolean }) {
       return;
     }
     dispatch(focus());
+    if (resultsMatchInput && isError && tempSearchTerm.trim()) {
+      void refetch();
+      return;
+    }
     dispatch(setSearchTerm(tempSearchTerm));
   }, [
     dispatch,
     network,
     instantSearchResult,
+    isError,
+    refetch,
     resultsMatchInput,
     searchResults,
     selectResult,

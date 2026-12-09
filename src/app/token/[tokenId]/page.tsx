@@ -22,14 +22,16 @@ import TokenIdPageRedesign from './PageClient';
 import { getTokenDataFromLunarCrush, getTokenDataFromStacksApi, mergeTokenData } from './page-data';
 import { TokenIdPageDataProvider } from './redesign/context/TokenIdPageContext';
 import { MergedTokenData } from './types';
+import { resolveFungibleTokenName } from './utils';
 
 export default async function (props: {
   params: Promise<{ tokenId: string }>;
-  searchParams: Promise<CommonSearchParams & { redesign?: string }>;
+  searchParams: Promise<CommonSearchParams & { redesign?: string; asset?: string | string[] }>;
 }) {
   const searchParams = await props.searchParams;
 
-  const { chain, api } = searchParams;
+  const { chain, api, asset } = searchParams;
+  const requestedAssetName = Array.isArray(asset) ? asset[0] : asset;
   const apiUrl = getApiUrl(chain || NetworkModes.Mainnet, api);
   const networkMode = api
     ? undefined
@@ -108,7 +110,7 @@ export default async function (props: {
       const abi: ContractInterfaceResponse | null = contractInfo?.abi
         ? JSON.parse(contractInfo.abi)
         : null;
-      const ftName = abi?.fungible_tokens?.[0]?.name;
+      const ftName = resolveFungibleTokenName(abi?.fungible_tokens, requestedAssetName);
       assetId = ftName ? `${tokenId}::${ftName}` : undefined;
       numFunctions = abi?.functions?.length;
 
@@ -154,6 +156,7 @@ export default async function (props: {
       txBlockTime={txBlockTime}
       txId={txId}
       assetId={assetId}
+      requestedAssetName={requestedAssetName}
       holders={holders}
       supply={supply}
       numFunctions={numFunctions}
