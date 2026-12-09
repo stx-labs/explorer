@@ -80,8 +80,8 @@ importers:
         specifier: 7.1.0
         version: 7.1.0
       '@stacks/blockchain-api-client':
-        specifier: 9.8.0
-        version: 9.8.0
+        specifier: 9.10.2
+        version: 9.10.2
       '@stacks/common':
         specifier: 7.0.2
         version: 7.0.2
@@ -2433,8 +2433,8 @@ packages:
   '@stacks/auth@7.1.0':
     resolution: {integrity: sha512-I2Wlk2ucM0roXSF7aDUThyLQan3PIkqC7QQ1ZL1ulorha7IraqubasJX8j/q/ZE58z9gQnPOf0ayf0r0ocNOuQ==}
 
-  '@stacks/blockchain-api-client@9.8.0':
-    resolution: {integrity: sha512-+V9a62iHCpPd50x7b9H07yXpRt6JRFwbx/Q6hWNvi5P23/8MyWKGBHlKhkaodhu360PR/542k2pZjq86CUul2g==}
+  '@stacks/blockchain-api-client@9.10.2':
+    resolution: {integrity: sha512-qRkIDENZUrDTyjnn1NmhzWVUEO+sTh3aYtEDyxIMMiwE8cvne/f5jfjr0K/lH3uHr62/2q4TE0jFq7c+F/a1Gw==}
 
   '@stacks/common@6.16.0':
     resolution: {integrity: sha512-PnzvhrdGRMVZvxTulitlYafSK4l02gPCBBoI9QEoTqgSnv62oaOXhYAUUkTMFKxdHW1seVEwZsrahuXiZPIAwg==}
@@ -10798,7 +10798,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@stacks/blockchain-api-client@9.8.0':
+  '@stacks/blockchain-api-client@9.10.2':
     dependencies:
       eventemitter3: 5.0.4
       jsonrpc-lite: 2.2.0
