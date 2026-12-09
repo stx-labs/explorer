@@ -5,10 +5,11 @@ import * as React from 'react';
 import { capitalize } from '../../../common/utils/utils';
 import { Text } from '../../../ui/Text';
 
-export function TxTag({ type }: { type: 'confirmed' | 'pending' | 'failed' }) {
+export function TxTag({ type }: { type: 'confirmed' | 'pending' | 'failed' | 'dropped' }) {
+  const colorType = type === 'dropped' ? 'failed' : type;
   return (
     <Flex
-      background={`var(--stacks-colors-transaction-status-${type})`}
+      background={`var(--stacks-colors-transaction-status-${colorType})`}
       alignItems={'center'}
       gap={1}
       flexWrap={'nowrap'}

@@ -3,10 +3,10 @@ import { CaretDown } from '@phosphor-icons/react';
 import { ReactNode, useEffect, useState } from 'react';
 
 import { Badge } from '../../../common/components/Badge';
-import { filterToFormattedValueMap } from '../../../common/queries/useSearchQuery';
 import { PopoverContent, PopoverRoot, PopoverTrigger } from '../../../components/ui/popover';
 import { Button } from '../../../ui/Button';
 import { Text } from '../../../ui/Text';
+import { filterToFormattedValueMap } from '../filter-labels';
 import { AfterForm } from './After';
 import { BeforeForm } from './Before';
 import { DateRangeForm } from './DateRange';

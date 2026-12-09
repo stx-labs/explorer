@@ -77,6 +77,7 @@ export interface TokenDataFromStacksApi {
   totalSupply?: string;
   imageUri?: string;
   decimals?: number;
+  assetIdentifier?: string;
 }
 
 export interface TokenDataFromLunarCrush {

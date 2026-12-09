@@ -49,13 +49,11 @@ export function useConfirmedTransactionsInfinite(
       let resolvedToAddress = toAddress;
       if (hasBnsExtension(fromAddress)) {
         const fromResult = await searchByBnsName(activeNetwork.mode, fromAddress!);
-        resolvedFromAddress =
-          (fromResult?.found ? (fromResult.result as any).entity_id : undefined) || fromAddress;
+        resolvedFromAddress = fromResult?.result.entity_id || fromAddress;
       }
       if (hasBnsExtension(toAddress)) {
         const toResult = await searchByBnsName(activeNetwork.mode, toAddress!);
-        resolvedToAddress =
-          (toResult?.found ? (toResult.result as any).entity_id : undefined) || toAddress;
+        resolvedToAddress = toResult?.result.entity_id || toAddress;
       }
 
       return await callApiWithErrorHandling(apiClient, '/extended/v1/tx/', {
@@ -112,13 +110,11 @@ export function useConfirmedTransactions(
       let resolvedToAddress = toAddress;
       if (hasBnsExtension(fromAddress)) {
         const fromResult = await searchByBnsName(activeNetwork.mode, fromAddress!);
-        resolvedFromAddress =
-          (fromResult?.found ? (fromResult.result as any).entity_id : undefined) || fromAddress;
+        resolvedFromAddress = fromResult?.result.entity_id || fromAddress;
       }
       if (hasBnsExtension(toAddress)) {
         const toResult = await searchByBnsName(activeNetwork.mode, toAddress!);
-        resolvedToAddress =
-          (toResult?.found ? (toResult.result as any).entity_id : undefined) || toAddress;
+        resolvedToAddress = toResult?.result.entity_id || toAddress;
       }
 
       return await callApiWithErrorHandling(apiClient, '/extended/v1/tx/', {

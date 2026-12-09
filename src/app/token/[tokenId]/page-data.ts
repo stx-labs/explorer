@@ -23,6 +23,7 @@ export async function getTokenDataFromStacksApi(
     const decimals = tokenMetadata?.decimals;
     const totalSupply = tokenMetadata?.total_supply;
     const imageUri = tokenMetadata?.image_uri;
+    const assetIdentifier = tokenMetadata?.asset_identifier;
 
     return {
       name,
@@ -30,6 +31,7 @@ export async function getTokenDataFromStacksApi(
       totalSupply,
       decimals,
       imageUri,
+      assetIdentifier,
     };
   } catch (error) {
     logError(error as Error, 'getTokenInfoFromStacksApi', { tokenId, apiUrl }, 'error');
