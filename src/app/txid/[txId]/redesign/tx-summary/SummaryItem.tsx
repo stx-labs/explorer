@@ -5,6 +5,7 @@ import {
 } from '@/common/components/CopyButton';
 import { AddressLink } from '@/common/components/ExplorerLinks';
 import {
+  getUsdAmount,
   microToStacks,
   microToStacksFormatted,
   truncateStxAddress,
@@ -108,11 +109,14 @@ export function SummaryItemValue({
 }
 
 export function PriceSummaryItemValue({ value, stxPrice }: { value: string; stxPrice: number }) {
-  const stxAmount = microToStacks(value);
-  const usdValue = stxPrice * stxAmount;
+  const usdValue = getUsdAmount(microToStacks(value), stxPrice);
   const formattedValue = microToStacksFormatted(value);
   const formattedUsdValue =
-    usdValue > 0 && usdValue < 0.01 ? '<$0.01' : usdFormatter.format(usdValue);
+    usdValue === undefined
+      ? undefined
+      : usdValue > 0 && usdValue < 0.01
+        ? '<$0.01'
+        : usdFormatter.format(usdValue);
 
   return (
     <Flex gap={1.5} alignItems="center">
@@ -121,13 +125,17 @@ export function PriceSummaryItemValue({ value, stxPrice }: { value: string; stxP
       </Icon>
       {formattedValue} STX
       <RowCopyButton value={value} ariaLabel={`copy stx price`} />
-      <Text textStyle="text-regular-sm" color="textSecondary">
-        /
-      </Text>
-      <Text textStyle="text-regular-sm" color="textSecondary">
-        {formattedUsdValue}
-      </Text>
-      <RowCopyButton value={formattedUsdValue} ariaLabel={`copy usd price`} />
+      {formattedUsdValue && (
+        <>
+          <Text textStyle="text-regular-sm" color="textSecondary">
+            /
+          </Text>
+          <Text textStyle="text-regular-sm" color="textSecondary">
+            {formattedUsdValue}
+          </Text>
+          <RowCopyButton value={formattedUsdValue} ariaLabel={`copy usd price`} />
+        </>
+      )}
     </Flex>
   );
 }

@@ -11,7 +11,7 @@ import { StackingCardItem } from '@/common/components/id-pages/Overview';
 import { AddressRecentTxsTable } from '@/common/components/table/table-examples/AddressRecentTxsTable';
 import { ADDRESS_ID_PAGE_RECENT_ADDRESS_TXS_LIMIT } from '@/common/components/table/table-examples/consts';
 import { useSbtcNetworkMode } from '@/common/hooks/useSbtcNetworkMode';
-import { getFtDecimalAdjustedBalance, microToStacks } from '@/common/utils/utils';
+import { getFtDecimalAdjustedBalance, getUsdAmount, microToStacks } from '@/common/utils/utils';
 import { SimpleTag } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { Text } from '@/ui/Text';
@@ -79,7 +79,7 @@ const BalanceItem = ({
   tokenBalanceType,
 }: {
   tokenBalance: number;
-  tokenBalanceUsdValue: number;
+  tokenBalanceUsdValue?: number;
   tokenBalanceType: TokenBalanceType;
 }) => {
   const tokenTicker = tokenBalanceType === 'stx' ? 'STX' : 'sBTC';
@@ -87,12 +87,15 @@ const BalanceItem = ({
     minimumFractionDigits: 0,
     maximumFractionDigits: 6,
   });
-  const formattedTokenBalanceValue = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(tokenBalanceUsdValue);
+  const formattedTokenBalanceValue =
+    tokenBalanceUsdValue === undefined
+      ? undefined
+      : new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: 'USD',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(tokenBalanceUsdValue);
   return (
     <Stack gap={1.5}>
       <Flex gap={2} alignItems="center" flexWrap="nowrap">
@@ -106,13 +109,15 @@ const BalanceItem = ({
         </Text>
         <RowCopyButton value={tokenBalance.toString()} ariaLabel={`copy ${tokenTicker} balance`} />
       </Flex>
-      <Flex>
-        <SimpleTag label={`${formattedTokenBalanceValue}`} />
-        <RowCopyButton
-          value={tokenBalanceUsdValue.toString()}
-          ariaLabel={`copy ${tokenTicker} balance USD value`}
-        />
-      </Flex>
+      {formattedTokenBalanceValue && (
+        <Flex>
+          <SimpleTag label={formattedTokenBalanceValue} />
+          <RowCopyButton
+            value={String(tokenBalanceUsdValue)}
+            ariaLabel={`copy ${tokenTicker} balance USD value`}
+          />
+        </Flex>
+      )}
     </Stack>
   );
 };
@@ -135,7 +140,7 @@ export function BalanceCard({
   const isStxBalanceDefined =
     totalBalanceMicroStx !== undefined && !isNaN(parseFloat(totalBalanceMicroStx));
   const totalBalanceStx = isStxBalanceDefined ? microToStacks(totalBalanceMicroStx) : 0;
-  const totalBalanceUsdValue = isStxBalanceDefined ? totalBalanceStx * stxPrice : 0;
+  const totalBalanceUsdValue = getUsdAmount(totalBalanceStx, stxPrice);
 
   const fungibleTokenBalances = balancesData?.fungible_tokens;
   const sbtcBalance = sbtcAssetId ? fungibleTokenBalances?.[sbtcAssetId]?.balance : undefined;
@@ -143,7 +148,7 @@ export function BalanceCard({
   const sbtcBalanceNumber = isSbtcBalanceDefined
     ? getFtDecimalAdjustedBalance(sbtcBalance, SBTC_DECIMALS)
     : 0;
-  const sbtcBalanceUsdValue = isSbtcBalanceDefined ? sbtcBalanceNumber * btcPrice : 0;
+  const sbtcBalanceUsdValue = getUsdAmount(sbtcBalanceNumber, btcPrice);
 
   const lockedSTX = balancesData?.stx?.locked;
   const hasLockedSTX = !lockedSTX || lockedSTX === '0';
@@ -198,7 +203,7 @@ export function BalanceCard({
               value={
                 <TokenBalanceAndTokenBalanceUsdValueItem
                   tokenBalance={availableSTX}
-                  tokenBalanceUsdValue={availableSTX * stxPrice}
+                  tokenBalanceUsdValue={getUsdAmount(availableSTX, stxPrice)}
                   tokenIcon={<StacksIconThin />}
                   tokenTicker="STX"
                 />
@@ -236,7 +241,7 @@ export function TokenBalanceAndTokenBalanceUsdValueItem({
   iconProps,
 }: {
   tokenBalance: number;
-  tokenBalanceUsdValue: number;
+  tokenBalanceUsdValue?: number;
   tokenIcon: ReactNode;
   tokenTicker: string;
   iconProps?: IconProps;
@@ -245,13 +250,16 @@ export function TokenBalanceAndTokenBalanceUsdValueItem({
     minimumFractionDigits: 0,
     maximumFractionDigits: 6,
   });
-  const formattedTokenBalanceValue = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    currencyDisplay: 'narrowSymbol',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(tokenBalanceUsdValue);
+  const formattedTokenBalanceValue =
+    tokenBalanceUsdValue === undefined
+      ? undefined
+      : new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: 'USD',
+          currencyDisplay: 'narrowSymbol',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(tokenBalanceUsdValue);
   return (
     <Flex gap={1} alignItems="center">
       <Flex gap={2} alignItems="center" flexWrap="nowrap">
@@ -261,13 +269,15 @@ export function TokenBalanceAndTokenBalanceUsdValueItem({
         {formattedTokenBalance} {tokenTicker}
       </Flex>
       <RowCopyButton value={tokenBalance.toString()} ariaLabel={`copy ${tokenTicker} balance`} />
-      <Flex gap={2} alignItems="center">
-        <SimpleTag label={formattedTokenBalanceValue} />
-        <RowCopyButton
-          value={tokenBalanceUsdValue.toString()}
-          ariaLabel={`copy ${tokenTicker} balance USD value`}
-        />
-      </Flex>
+      {formattedTokenBalanceValue && (
+        <Flex gap={2} alignItems="center">
+          <SimpleTag label={formattedTokenBalanceValue} />
+          <RowCopyButton
+            value={String(tokenBalanceUsdValue)}
+            ariaLabel={`copy ${tokenTicker} balance USD value`}
+          />
+        </Flex>
+      )}
     </Flex>
   );
 }
@@ -340,7 +350,7 @@ const StackingCard = () => {
           value={
             <TokenBalanceAndTokenBalanceUsdValueItem
               tokenBalance={lockedSTXFormatted}
-              tokenBalanceUsdValue={lockedSTXFormatted * stxPrice}
+              tokenBalanceUsdValue={getUsdAmount(lockedSTXFormatted, stxPrice)}
               tokenIcon={<StacksIconThin />}
               tokenTicker="STX"
             />
@@ -351,7 +361,7 @@ const StackingCard = () => {
           value={
             <TokenBalanceAndTokenBalanceUsdValueItem
               tokenBalance={btcRewards}
-              tokenBalanceUsdValue={btcRewards * btcPrice}
+              tokenBalanceUsdValue={getUsdAmount(btcRewards, btcPrice)}
               tokenIcon={<BitcoinIcon />}
               tokenTicker="BTC"
               iconProps={{
@@ -412,7 +422,7 @@ export function MinerCard() {
   }
 
   const minerRewardsInStacks = microToStacks(minerRewardsInMicroStacks || '0');
-  const minerRewardUsdValue = minerRewardsInStacks * stxPrice;
+  const minerRewardUsdValue = getUsdAmount(minerRewardsInStacks, stxPrice);
 
   return (
     <Stack

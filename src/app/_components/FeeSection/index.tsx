@@ -4,7 +4,7 @@ import { FeeEstimates } from '@/app/context';
 import { useGlobalContext } from '@/common/context/useGlobalContext';
 import { useFeeEstimates } from '@/common/queries/useFeeEstimates';
 import { getTxTypeIcon, getTxTypeLabel } from '@/common/utils/transactions';
-import { MICROSTACKS_IN_STACKS } from '@/common/utils/utils';
+import { MICROSTACKS_IN_STACKS, getUsdAmount } from '@/common/utils/utils';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from '@/ui/Tabs';
 import { Text } from '@/ui/Text';
 import { Tooltip } from '@/ui/Tooltip';
@@ -42,22 +42,24 @@ function SectionHeader() {
           </Icon>
         </Tooltip>
       </HStack>
-      <HStack
-        align="center"
-        gap={0.5}
-        px="2"
-        py="1.5"
-        bg="surfacePrimary"
-        borderRadius={'xs'}
-        width="fit-content"
-      >
-        <Icon h={3} w={3} color="iconPrimary">
-          <StxThinIcon />
-        </Icon>
-        <Text textStyle="text-mono-xs" color="textPrimary">
-          1 STX = ${tokenPrice?.stxPrice?.toFixed(2)}
-        </Text>
-      </HStack>
+      {tokenPrice.stxPrice > 0 && (
+        <HStack
+          align="center"
+          gap={0.5}
+          px="2"
+          py="1.5"
+          bg="surfacePrimary"
+          borderRadius={'xs'}
+          width="fit-content"
+        >
+          <Icon h={3} w={3} color="iconPrimary">
+            <StxThinIcon />
+          </Icon>
+          <Text textStyle="text-mono-xs" color="textPrimary">
+            1 STX = ${tokenPrice.stxPrice.toFixed(2)}
+          </Text>
+        </HStack>
+      )}
     </HStack>
   );
 }
@@ -77,7 +79,8 @@ function FeeData({ title, ustxValue }: { title: ReactNode; ustxValue?: number })
     ustxValue !== undefined ? Number((ustxValue / MICROSTACKS_IN_STACKS).toFixed(4)) : undefined;
   const formattedStxValue = stxValue !== undefined && stxValue < 0.0001 ? '<0.0001' : stxValue;
 
-  const dollarValue = stxValue !== undefined ? stxValue * tokenPrice.stxPrice : undefined;
+  const dollarValue =
+    stxValue !== undefined ? getUsdAmount(stxValue, tokenPrice.stxPrice) : undefined;
 
   return (
     <Stack
@@ -98,16 +101,16 @@ function FeeData({ title, ustxValue }: { title: ReactNode; ustxValue?: number })
         <Text textStyle="text-mono-sm" color="textPrimary">
           {formattedStxValue === undefined ? 'N/A' : `${formattedStxValue} STX`}
         </Text>
-        <Text textStyle="text-mono-sm" color="textSecondary">
-          /
-        </Text>
-        <Text textStyle="text-mono-sm" color="textSecondary">
-          {dollarValue === undefined
-            ? 'N/A'
-            : dollarValue < 0.01
-              ? '<$0.01'
-              : `$${dollarValue.toFixed(2)}`}
-        </Text>
+        {dollarValue !== undefined && (
+          <>
+            <Text textStyle="text-mono-sm" color="textSecondary">
+              /
+            </Text>
+            <Text textStyle="text-mono-sm" color="textSecondary">
+              {dollarValue < 0.01 ? '<$0.01' : `$${dollarValue.toFixed(2)}`}
+            </Text>
+          </>
+        )}
       </HStack>
     </Stack>
   );

@@ -5,7 +5,7 @@ import { ProgressBar } from '@/common/components/ProgressBar';
 import { useGlobalContext } from '@/common/context/useGlobalContext';
 import { buildUrl } from '@/common/utils/buildUrl';
 import { formatDateShort } from '@/common/utils/date-utils';
-import { abbreviateNumber } from '@/common/utils/utils';
+import { abbreviateNumber, getUsdAmount } from '@/common/utils/utils';
 import { NextLink } from '@/ui/NextLink';
 import { Text } from '@/ui/Text';
 import { Tooltip } from '@/ui/Tooltip';
@@ -87,6 +87,7 @@ function StxStats() {
     return null;
   }
   const { stackedStx } = stackingCycle;
+  const stackedUsd = getUsdAmount(stackedStx, stxPrice);
   return (
     <Flex flexWrap={'wrap'}>
       <Flex alignItems={'center'} gap={0.5}>
@@ -99,15 +100,19 @@ function StxStats() {
       </Flex>
       &nbsp;
       <Flex alignItems={'center'} gap={0.5}>
-        <Text
-          textStyle={['heading-xs', 'heading-sm']}
-          color="textSecondary"
-          display={'inline'}
-          whiteSpace={'nowrap'}
-        >
-          / ${abbreviateNumber(Math.round(stxPrice * stackedStx), 1)}
-        </Text>
-        &nbsp;
+        {stackedUsd !== undefined && (
+          <>
+            <Text
+              textStyle={['heading-xs', 'heading-sm']}
+              color="textSecondary"
+              display={'inline'}
+              whiteSpace={'nowrap'}
+            >
+              / ${abbreviateNumber(Math.round(stackedUsd), 1)}
+            </Text>
+            &nbsp;
+          </>
+        )}
         <Text whiteSpace={'nowrap'} textStyle={['heading-xs', 'heading-sm']}>
           stacked
         </Text>
