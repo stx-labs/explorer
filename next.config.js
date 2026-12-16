@@ -34,6 +34,8 @@ const nextConfig = {
   },
   experimental: {
     optimizePackageImports: ['@chakra-ui/react'],
+    // the disk fetch cache never evicts and fills the pod volume, keep only the in-memory lru
+    isrFlushToDisk: false,
   },
   images: {
     remotePatterns: [
