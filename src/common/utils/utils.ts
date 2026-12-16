@@ -271,6 +271,12 @@ export const getUsdValue = (
   return price > 0 && price < 0.01 ? '<$0.01' : usdFormatter.format(price);
 };
 
+// a failed price fetch yields 0, which should hide the USD value rather than show $0
+export const getUsdAmount = (amount: number, price: number): number | undefined => {
+  const usd = amount * price;
+  return price > 0 && Number.isFinite(usd) ? usd : undefined;
+};
+
 /**
  * stacksToMicro
  *

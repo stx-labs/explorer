@@ -15,6 +15,7 @@ import {
   getFungibleAssetName,
   getLocaleDecimalSeparator,
   getMemoString,
+  getUsdAmount,
   getUsdValue,
   hasBnsExtension,
   hexToString,
@@ -319,6 +320,21 @@ describe('getUsdValue', () => {
 
   test('should calculate USD value for microstacks amount', () => {
     expect(getUsdValue(1000000, 2.5, true)).toBe('$2.50');
+  });
+});
+
+describe('getUsdAmount', () => {
+  test('multiplies the amount by the price', () => {
+    expect(getUsdAmount(10, 2.5)).toBe(25);
+  });
+
+  test('returns undefined when the price is missing', () => {
+    expect(getUsdAmount(10, 0)).toBeUndefined();
+    expect(getUsdAmount(10, NaN)).toBeUndefined();
+  });
+
+  test('returns undefined when the amount is not a number', () => {
+    expect(getUsdAmount(NaN, 2)).toBeUndefined();
   });
 });
 
