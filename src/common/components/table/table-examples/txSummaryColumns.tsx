@@ -83,8 +83,8 @@ const rightAlignedHeader =
 
 function TransactionTitleCell({ tx, direction }: TxSummaryTableRow) {
   const title = isConfirmedSummary(tx)
-    ? TxSummaryTitleCellRenderer(tx)
-    : MempoolTxSummaryTitleCellRenderer(tx);
+    ? TxSummaryTitleCellRenderer(tx, direction)
+    : MempoolTxSummaryTitleCellRenderer(tx, direction);
   if (!direction) return title;
   return (
     <Flex alignItems="center" gap={1}>
