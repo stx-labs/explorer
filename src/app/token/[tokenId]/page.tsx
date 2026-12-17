@@ -22,14 +22,16 @@ import TokenIdPageRedesign from './PageClient';
 import { getTokenDataFromLunarCrush, getTokenDataFromStacksApi, mergeTokenData } from './page-data';
 import { TokenIdPageDataProvider } from './redesign/context/TokenIdPageContext';
 import { MergedTokenData } from './types';
+import { isMetadataForSelectedAsset, resolveFungibleTokenName } from './utils';
 
 export default async function (props: {
   params: Promise<{ tokenId: string }>;
-  searchParams: Promise<CommonSearchParams & { redesign?: string }>;
+  searchParams: Promise<CommonSearchParams & { redesign?: string; asset?: string | string[] }>;
 }) {
   const searchParams = await props.searchParams;
 
-  const { chain, api } = searchParams;
+  const { chain, api, asset } = searchParams;
+  const requestedAssetName = Array.isArray(asset) ? asset[0] : asset;
   const apiUrl = getApiUrl(chain || NetworkModes.Mainnet, api);
   const networkMode = api
     ? undefined
@@ -63,6 +65,7 @@ export default async function (props: {
   let holders: FtHolderListResponse | undefined;
   let supply: string | undefined;
   let numFunctions: number | undefined;
+  let skipClientMetadataFetch = false;
 
   const isSSRDisabled = searchParams?.ssr === 'false';
 
@@ -108,7 +111,9 @@ export default async function (props: {
       const abi: ContractInterfaceResponse | null = contractInfo?.abi
         ? JSON.parse(contractInfo.abi)
         : null;
-      const ftName = abi?.fungible_tokens?.[0]?.name;
+      const primaryFtName = resolveFungibleTokenName(abi?.fungible_tokens);
+      const ftName = resolveFungibleTokenName(abi?.fungible_tokens, requestedAssetName);
+      const isPrimaryAsset = !ftName || ftName === primaryFtName;
       assetId = ftName ? `${tokenId}::${ftName}` : undefined;
       numFunctions = abi?.functions?.length;
 
@@ -123,13 +128,21 @@ export default async function (props: {
       holders = handleSettledResult(holdersResult, 'Failed to fetch holders');
       supply = handleSettledResult(supplyResult, 'Failed to fetch token supply')?.total;
 
-      tokenData = mergeTokenData(
-        tokenDataFromStacksApi,
-        tokenDataFromLunarCrush,
+      const metadataMatchesSelectedAsset = isMetadataForSelectedAsset({
+        metadataAssetIdentifier: tokenDataFromStacksApi?.assetIdentifier,
+        selectedAssetId: assetId,
+        isPrimaryAsset,
+      });
+      skipClientMetadataFetch = !metadataMatchesSelectedAsset;
+
+      const merged = mergeTokenData(
+        metadataMatchesSelectedAsset ? tokenDataFromStacksApi : undefined,
+        metadataMatchesSelectedAsset && isPrimaryAsset ? tokenDataFromLunarCrush : undefined,
         supply,
         tokenId,
         networkMode
       );
+      tokenData = !metadataMatchesSelectedAsset && ftName ? { ...merged, name: ftName } : merged;
 
       txBlockTime = tx && isConfirmedTxDetails(tx) ? getTxBlockTime(tx) : undefined;
 
@@ -154,6 +167,8 @@ export default async function (props: {
       txBlockTime={txBlockTime}
       txId={txId}
       assetId={assetId}
+      requestedAssetName={requestedAssetName}
+      skipClientMetadataFetch={skipClientMetadataFetch}
       holders={holders}
       supply={supply}
       numFunctions={numFunctions}

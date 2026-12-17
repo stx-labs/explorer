@@ -7,18 +7,13 @@ export interface SearchState {
   searchTerm: string;
   // This is used to store the search term while the user is typing (before the search is actually triggered)
   tempSearchTerm: string;
-  // This is used to store the scroll position of the search preview to programmatically scroll it to match the hidden search input
-  searchPreviewScrollLeft: number;
   isFocused: boolean;
-  quickNavUrl: string;
 }
 
 export const initialState: SearchState = {
   searchTerm: '',
   tempSearchTerm: '',
-  searchPreviewScrollLeft: 0,
   isFocused: false,
-  quickNavUrl: '',
 };
 
 export const searchSlice = createSlice({
@@ -31,9 +26,6 @@ export const searchSlice = createSlice({
     setTempSearchTerm: (state, action: PayloadAction<string>) => {
       state.tempSearchTerm = action.payload;
     },
-    setSearchPreviewScrollLeft: (state, action: PayloadAction<number>) => {
-      state.searchPreviewScrollLeft = action.payload;
-    },
     clearSearchTerm: state => {
       state.searchTerm = '';
       state.tempSearchTerm = '';
@@ -44,32 +36,17 @@ export const searchSlice = createSlice({
     blur: state => {
       state.isFocused = false;
     },
-    setQuickNavUrl: (state, action: PayloadAction<string>) => {
-      state.quickNavUrl = action.payload;
-    },
   },
 });
 
-export const {
-  setSearchTerm,
-  setTempSearchTerm,
-  setSearchPreviewScrollLeft,
-  clearSearchTerm,
-  focus,
-  blur,
-  setQuickNavUrl,
-} = searchSlice.actions;
+export const { setSearchTerm, setTempSearchTerm, clearSearchTerm, focus, blur } =
+  searchSlice.actions;
 
 const selectSearch = (state: RootState) => state.search;
 
 export const selectSearchTerm = createSelector([selectSearch], search => search.searchTerm);
 export const selectTempSearchTerm = createSelector([selectSearch], search => search.tempSearchTerm);
-export const selectSearchPreviewScrollLeft = createSelector(
-  [selectSearch],
-  search => search.searchPreviewScrollLeft
-);
 export const selectIsSearchFieldFocused = createSelector(
   [selectSearch],
   search => search.isFocused
 );
-export const selectQuickNavUrl = createSelector([selectSearch], search => search.quickNavUrl);
