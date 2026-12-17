@@ -159,6 +159,10 @@ export const SIGNER_KEY_MAP: Record<string, { poolOperator: string; name: string
     poolOperator: 'SPV9K21TBFAK4KNRJXF5DFP8N7W46G4V9RCJDC22.juice-pool-stx-signer',
     name: 'Juice Pool',
   },
+  '0x035cbde48e17950bf6091492ce4a8c9270be5badfd769ea0b46d00d1bf36c61c0a': {
+    poolOperator: 'SP2EC646NK42FKRJA69SYCV6FDQN1HJE4FQK9HZ7B.signer-manager',
+    name: 'FP-Validated',
+  },
 };
 export const mobileBorderCss = {
   '.has-horizontal-scroll &:before': {
