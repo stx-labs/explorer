@@ -36,9 +36,14 @@ export async function fetchLunarCrushJson(path: string): Promise<any> {
         Authorization: `Bearer ${LUNAR_CRUSH_API_KEY}`,
       },
     });
-    const data = await response.json().catch(() => undefined);
-    if (!response.ok || data?.error) {
-      reportLunarCrushPriceFailure(path, { status: response.status, reason: data?.error });
+    if (!response.ok) {
+      const body = await response.json().catch(() => undefined);
+      reportLunarCrushPriceFailure(path, { status: response.status, reason: body?.error });
+      return undefined;
+    }
+    const data = await response.json();
+    if (data?.error) {
+      reportLunarCrushPriceFailure(path, { status: response.status, reason: data.error });
       return undefined;
     }
     return data;
