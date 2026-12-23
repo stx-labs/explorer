@@ -7,8 +7,8 @@ import { Text } from '@/ui/Text';
 import { Flex, Stack } from '@chakra-ui/react';
 import { useState } from 'react';
 
-import { filterToFormattedValueMap, getKeywordByFilter } from '../../common/queries/useSearchQuery';
 import { TxSearchResult } from './TxSearchResult';
+import { filterToFormattedValueMap, getKeywordByFilter } from './filter-labels';
 
 function SearchHeader({ resultCount }: { resultCount: number | null }) {
   return (

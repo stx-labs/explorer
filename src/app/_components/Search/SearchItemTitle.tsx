@@ -1,8 +1,6 @@
-import { Text } from '@/ui/Text';
+import { Text, TextProps } from '@/ui/Text';
 
-import { TextLinkProps } from '../../../ui/TextLink';
-
-export function SearchItemTitle(props: TextLinkProps) {
+export function SearchItemTitle(props: TextProps) {
   return (
     <Text
       fontSize={'sm'}
