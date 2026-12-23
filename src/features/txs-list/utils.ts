@@ -1,5 +1,6 @@
 import { TransactionType } from '@stacks/stacks-blockchain-api-types';
 
+import type { TxDirection } from '../../common/components/table/table-examples/txSummaryColumns';
 import { TransactionStatus } from '../../common/constants/constants';
 import { TxStatus } from '../../common/types/tx';
 import {
@@ -17,7 +18,14 @@ export function getV3TxStatus(status: TransactionSummary['status']): TxStatus {
   return TransactionStatus.FAILED;
 }
 
-export function getV3TxTitle(tx: TransactionSummary): string {
+const transferTitle = (amount: string | number, direction?: TxDirection) =>
+  `${direction === 'in' ? 'Receive' : 'Send'} ${microToStacksFormatted(amount)} STX`;
+
+/**
+ * @param direction Set on an address's own tables: an STX transfer that reached that address
+ * (`in`) is titled "Receive" instead of "Send".
+ */
+export function getV3TxTitle(tx: TransactionSummary, direction?: TxDirection): string {
   switch (tx.type) {
     case 'smart_contract':
       return getContractName(tx.smart_contract.contract_id);
@@ -25,7 +33,7 @@ export function getV3TxTitle(tx: TransactionSummary): string {
       return tx.contract_call.function_name;
     case 'token_transfer':
       if (tx.block.height === 1) return 'Stacks 2.0 genesis transfer';
-      return `Send ${microToStacksFormatted(tx.token_transfer.amount)} STX`;
+      return transferTitle(tx.token_transfer.amount, direction);
     case 'coinbase':
       return `Block #${tx.block.height}`;
     case 'poison_microblock':
@@ -54,14 +62,17 @@ export function getV3ToAddress(tx: TransactionSummary | MempoolTransactionSummar
  * Title for a mempool (pending) transaction summary. Mempool summaries carry no `block`, so unlike
  * {@link getV3TxTitle} the block-height-derived labels fall back to generic ones.
  */
-export function getV3MempoolTxTitle(tx: MempoolTransactionSummary): string {
+export function getV3MempoolTxTitle(
+  tx: MempoolTransactionSummary,
+  direction?: TxDirection
+): string {
   switch (tx.type) {
     case 'smart_contract':
       return getContractName(tx.smart_contract.contract_id);
     case 'contract_call':
       return tx.contract_call.function_name;
     case 'token_transfer':
-      return `Send ${microToStacksFormatted(tx.token_transfer.amount)} STX`;
+      return transferTitle(tx.token_transfer.amount, direction);
     case 'coinbase':
       return 'Coinbase';
     case 'poison_microblock':

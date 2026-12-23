@@ -55,6 +55,25 @@ describe('getV3TxTitle', () => {
     ).toBe('Send 1.00 STX');
   });
 
+  it('titles a transfer that reached the listed address "Receive"', () => {
+    const tx = summary({
+      type: 'token_transfer',
+      block: { height: 2 },
+      token_transfer: { amount: '3000000' },
+    });
+    expect(getV3TxTitle(tx, 'in')).toBe('Receive 3.00 STX');
+    expect(getV3TxTitle(tx, 'out')).toBe('Send 3.00 STX');
+  });
+
+  it('keeps the genesis label for an incoming genesis transfer', () => {
+    expect(
+      getV3TxTitle(
+        summary({ type: 'token_transfer', block: { height: 1 }, token_transfer: { amount: '5' } }),
+        'in'
+      )
+    ).toBe('Stacks 2.0 genesis transfer');
+  });
+
   it('labels a coinbase with its block height (v3 feed is confirmed-only)', () => {
     expect(getV3TxTitle(summary({ type: 'coinbase' }))).toBe('Block #1000');
   });
@@ -75,6 +94,15 @@ describe('getV3MempoolTxTitle', () => {
         mempoolSummary({ type: 'token_transfer', token_transfer: { amount: '1000000' } })
       )
     ).toBe('Send 1.00 STX');
+  });
+
+  it('titles a pending transfer to the listed address "Receive"', () => {
+    expect(
+      getV3MempoolTxTitle(
+        mempoolSummary({ type: 'token_transfer', token_transfer: { amount: '1000000' } }),
+        'in'
+      )
+    ).toBe('Receive 1.00 STX');
   });
 
   it('uses a generic coinbase label (mempool summaries carry no block height)', () => {
